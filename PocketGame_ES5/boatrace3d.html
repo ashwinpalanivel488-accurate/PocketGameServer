@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b6fa4">
+<title>HYDROJET 3D – Speedboat Racing</title>
+<style>
+:root{--gold:#ffc400;--cyan:#00e5ff;--green:#22e56b;--red:#ff3b30}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3ea6dc;font-family:'Segoe UI',Inter,Roboto,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+
+#minimapWrap{position:absolute;left:12px;top:12px;padding:3px;width:136px;height:136px;background:rgba(6,18,32,.82);border:1.5px solid rgba(255,255,255,.3);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+#minimap{width:130px;height:130px;display:block;background:#0a3556}
+#quickBtns{position:absolute;left:156px;top:12px;display:flex;gap:5px;pointer-events:auto}
+.qBtn{border:1px solid rgba(255,255,255,.28);background:rgba(8,18,30,.82);color:#fff;padding:5px 9px;font-size:10px;font-weight:900;letter-spacing:.6px;cursor:pointer;transform:skewX(-10deg);text-decoration:none}
+.qBtn:hover{border-color:var(--gold);color:var(--gold)}
+
+#topRight{position:absolute;right:14px;top:12px;display:flex;gap:5px}
+.chip{background:rgba(6,18,32,.86);border:1.5px solid rgba(255,255,255,.26);padding:5px 13px;transform:skewX(-12deg);display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.chip small,.chip span{display:inline-block;transform:skewX(12deg)}
+.chip small{font-size:9px;color:#cbd5e1;font-weight:800;letter-spacing:1.1px}
+.chip span{font-size:18px;font-weight:900;line-height:1}
+#posChip{border-left:4px solid var(--gold)}#posVal{color:var(--gold)}
+#lapChip{border-left:4px solid var(--cyan)}#lapVal{color:var(--cyan)}
+#timeChip{border-left:4px solid var(--green)}#timeVal{color:#fff;font-size:15px}
+
+#dirHint{position:absolute;left:50%;top:14px;transform:translateX(-50%) skewX(-10deg);background:rgba(6,18,32,.75);border:1px solid rgba(0,229,255,.55);padding:4px 14px;font-size:11px;font-weight:900;color:var(--cyan);letter-spacing:1px}
+#speedDock{position:absolute;right:14px;bottom:16px;background:linear-gradient(115deg,rgba(6,18,32,.9),rgba(12,34,56,.82));border:1.5px solid rgba(255,255,255,.28);border-right:4px solid var(--cyan);padding:8px 18px 8px 22px;text-align:right;transform:skewX(-10deg);min-width:162px}
+#speedDock>*{transform:skewX(10deg)}
+#spdVal{font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#spdUnit{font-size:11px;color:var(--cyan);font-weight:800;margin-left:4px}
+#boostTrack{height:7px;background:rgba(0,0,0,.55);margin-top:6px;border:1px solid rgba(255,255,255,.25);overflow:hidden}
+#boostFill{height:100%;width:100%;background:linear-gradient(90deg,#0284c7,#00e5ff,#ffc400)}
+
+#help{position:absolute;left:14px;bottom:16px;font-size:10px;color:rgba(255,255,255,.88);text-shadow:0 1px 4px #000;line-height:1.5}
+#help b{color:var(--gold)}
+#toast{position:absolute;left:50%;top:17%;transform:translateX(-50%) skewX(-10deg);padding:6px 18px;font-size:12px;font-weight:900;letter-spacing:1px;opacity:0;transition:opacity .2s;white-space:nowrap;border-left:3px solid var(--cyan);border-right:3px solid var(--cyan);background:rgba(6,18,32,.88)}
+
+#startOverlay{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:space-between;padding:34px 40px;background:linear-gradient(90deg,rgba(4,20,38,.78) 0%,rgba(4,20,38,.18) 58%,rgba(4,20,38,.5) 100%);z-index:25}
+#lobbyLeft{max-width:440px}
+#lobbyTag{display:inline-block;background:var(--cyan);color:#041a2b;font-size:10.5px;font-weight:900;letter-spacing:2px;padding:4px 12px;transform:skewX(-12deg);margin-bottom:10px}
+#lobbyLeft h1{margin:0;font-size:56px;line-height:.94;font-weight:900;font-style:italic;text-shadow:0 6px 24px rgba(0,0,0,.55)}
+#lobbyLeft h1 span{color:var(--cyan)}
+#lobbyLeft p{margin:12px 0 0;font-size:13px;color:#e5e7eb;line-height:1.5;text-shadow:0 2px 8px #000}
+#lobbyRight{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.bestTag{background:rgba(6,18,32,.86);border:1px solid rgba(255,255,255,.26);padding:6px 14px;font-size:11px;font-weight:900;transform:skewX(-10deg)}
+.bestTag b{color:var(--gold)}
+.primaryBtn{background:linear-gradient(135deg,#00e5ff,#0284c7);color:#031826;border:2px solid #bae6fd;padding:15px 52px;font-size:21px;font-weight:900;font-style:italic;letter-spacing:2.4px;cursor:pointer;transform:skewX(-10deg);box-shadow:0 10px 30px rgba(0,229,255,.45)}
+
+#endOverlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,16,30,.78);z-index:25;padding:20px;text-align:center}
+#endOverlay.show{display:grid}
+.endCard{width:100%;max-width:480px;padding:28px;background:rgba(6,18,32,.95);border-top:4px solid var(--gold);border-bottom:4px solid var(--gold)}
+.endCard h1{margin:0;font-size:48px;font-style:italic;letter-spacing:3px;color:var(--gold)}
+.endStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 22px}
+.esItem{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);padding:12px 6px;transform:skewX(-8deg)}
+.esItem b{display:block;font-size:24px;color:var(--cyan);transform:skewX(8deg)}
+.esItem span{font-size:9px;color:#cbd5e1;letter-spacing:1.2px;font-weight:900;transform:skewX(8deg);display:block}
+
+#mobile{position:absolute;inset:0;display:none;pointer-events:none}
+.mBtn{pointer-events:auto;position:absolute;border:2px solid rgba(255,255,255,.45);background:rgba(6,18,32,.72);color:#fff;font-weight:900;border-radius:50%;display:grid;place-items:center;font-size:12px;touch-action:none}
+.mBtn:active{background:var(--cyan);color:#031826}
+#mL{left:16px;bottom:22px;width:66px;height:66px}#mR{left:94px;bottom:22px;width:66px;height:66px}
+#mGas{right:16px;bottom:22px;width:76px;height:76px;background:rgba(20,184,110,.88)}
+#mBrk{right:104px;bottom:22px;width:58px;height:58px;background:rgba(220,38,38,.86);font-size:10px}
+#mBoost{right:18px;bottom:108px;width:62px;height:62px;background:rgba(0,180,255,.86);font-size:10px}
+
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#0284c7,#7dd3fc);color:#041a2b;z-index:40;transition:opacity .3s}
+#loading strong{font-size:34px;font-style:italic;letter-spacing:4px}
+@media (pointer:coarse),(max-width:900px){
+  #help{display:none}#mobile{display:block}
+  #minimapWrap{width:92px;height:92px;left:8px;top:8px}#minimap{width:86px;height:86px}
+  #quickBtns{left:108px;top:8px;flex-direction:column}
+  #topRight{right:8px;top:8px;gap:3px}.chip{padding:4px 9px}.chip span{font-size:14px}
+  #speedDock{right:10px;bottom:108px;min-width:118px;padding:4px 12px}#spdVal{font-size:22px}
+  #startOverlay{flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px}
+  #lobbyLeft h1{font-size:38px}#lobbyRight{align-items:flex-start;margin-top:14px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><div><strong>HYDROJET 3D</strong><div>Loading tropical archipelago circuit…</div></div></div>
+
+<div id="hud">
+  <div id="minimapWrap"><canvas id="minimap" width="136" height="136"></canvas></div>
+  <div id="quickBtns">
+    <button class="qBtn" id="sfxBtn">SFX: ON (M)</button>
+    <a class="qBtn" href="index.html">← HUB</a>
+  </div>
+  <div id="dirHint">NEXT GATE ↑</div>
+  <div id="topRight">
+    <div class="chip" id="posChip"><small>POS</small><span id="posVal">1/5</span></div>
+    <div class="chip" id="lapChip"><small>LAP</small><span id="lapVal">1/3</span></div>
+    <div class="chip" id="timeChip"><small>TIME</small><span id="timeVal">0:00</span></div>
+  </div>
+  <div id="toast"></div>
+  <div id="speedDock">
+    <div><span id="spdVal">0</span><span id="spdUnit">KM/H</span></div>
+    <div id="boostTrack"><div id="boostFill"></div></div>
+  </div>
+  <div id="help"><b>WASD / ARROWS</b> Steer & Throttle · <b>SHIFT</b> Turbo Boost · <b>M</b> SFX<br>Pass through red/green buoy gates & hit wooden jump ramps!</div>
+  <div id="mobile">
+    <button class="mBtn" id="mL">◀</button>
+    <button class="mBtn" id="mR">▶</button>
+    <button class="mBtn" id="mBoost">NITRO</button>
+    <button class="mBtn" id="mBrk">BRK</button>
+    <button class="mBtn" id="mGas">GAS</button>
+  </div>
+</div>
+
+<div id="startOverlay">
+  <div id="lobbyLeft">
+    <div id="lobbyTag">OCEAN GRAND PRIX • 3 LAPS</div>
+    <h1>HYDRO<span>JET</span></h1>
+    <p>Race 4 AI speedboats around a tropical island circuit with animated ocean waves, red/green buoy gates, wooden jump ramps, wake spray & nitro boost!</p>
+  </div>
+  <div id="lobbyRight">
+    <div class="bestTag">BEST TIME: <b id="bestTime">--:--</b></div>
+    <button class="primaryBtn" id="playBtn">RACE</button>
+  </div>
+</div>
+
+<div id="endOverlay">
+  <div class="endCard">
+    <h1 id="endTitle">1ST PLACE!</h1>
+    <div class="endStats">
+      <div class="esItem"><b id="endPos">1/5</b><span>FINISH</span></div>
+      <div class="esItem"><b id="endTime">0:00</b><span>TIME</span></div>
+      <div class="esItem"><b id="endBest">--:--</b><span>BEST</span></div>
+    </div>
+    <button class="primaryBtn" id="replayBtn">RACE AGAIN</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const loadingEl=document.getElementById('loading');
+if(!window.THREE){loadingEl.innerHTML='<div><strong>3D ENGINE NOT LOADED</strong></div>';return;}
+addEventListener('error',ev=>{loadingEl.style.display='grid';loadingEl.style.opacity='1';loadingEl.innerHTML='<div><strong>ERROR</strong><div>'+ev.message+'</div></div>';});
+
+const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.4 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+document.getElementById('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaadbf7);
+scene.fog = new THREE.FogExp2(0xbae2fa, 0.0014);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.2, 1600);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3b9ec4, 1.35));
+const sun = new THREE.DirectionalLight(0xfff8e6, 2.25);
+sun.position.set(160, 220, 120); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -120; sun.shadow.camera.right = 120;
+sun.shadow.camera.top = 120; sun.shadow.camera.bottom = -120;
+scene.add(sun); scene.add(sun.target);
+
+// Sky dome
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(1400, 28, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=clamp(d.y,0.0,1.0); vec3 c=mix(vec3(0.84,0.95,1.0),vec3(0.14,0.52,0.92),smoothstep(0.0,0.85,h)); float s=max(dot(d,normalize(vec3(0.55,0.65,0.4))),0.0); c+=vec3(1.0,0.97,0.88)*(pow(s,14.0)*0.4+smoothstep(0.997,0.9992,s)*1.3); gl_FragColor=vec4(c,1.0); }`
+  })
+);
+scene.add(sky);
+
+// Animated Ocean Shader
+const oceanUniforms = { uTime: { value: 0 } };
+function getWaveY(x, z, t) {
+  return Math.sin(x * 0.04 + t * 1.9) * 0.38 + Math.cos(z * 0.045 + t * 1.45) * 0.34;
+}
+const ocean = new THREE.Mesh(
+  new THREE.PlaneGeometry(2400, 2400, 100, 100),
+  new THREE.ShaderMaterial({
+    uniforms: oceanUniforms,
+    vertexShader: `uniform float uTime; varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); wp.y+=sin(wp.x*0.04+uTime*1.9)*0.38+cos(wp.z*0.045+uTime*1.45)*0.34; vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+    fragmentShader: `
+      uniform float uTime; varying vec3 vW;
+      void main(){
+        vec3 n = normalize(vec3(cos(vW.x*0.09+uTime*2.1)*0.12, 1.0, sin(vW.z*0.1+uTime*1.7)*0.12));
+        vec3 vd = normalize(cameraPosition - vW);
+        float fr = pow(1.0 - max(dot(vd,n),0.0), 3.0);
+        vec3 deep = vec3(0.05, 0.36, 0.62), shal = vec3(0.14, 0.72, 0.88);
+        vec3 col = mix(deep, shal, clamp(0.42 + sin(vW.x*0.012)*0.28 + cos(vW.z*0.012)*0.22, 0.0, 1.0));
+        col = mix(col, vec3(0.75, 0.90, 0.99), fr*0.58);
+        vec3 h = normalize(normalize(vec3(0.55,0.65,0.4)) + vd);
+        col += vec3(1.0,0.97,0.88) * pow(max(dot(n,h),0.0), 110.0) * 1.1;
+        float fog = 1.0 - exp(-pow(length(vW-cameraPosition)*0.0014, 2.0));
+        gl_FragColor = vec4(mix(col, vec3(0.73,0.89,0.98), clamp(fog,0.0,1.0)), 1.0);
+      }`,
+  })
+);
+ocean.rotation.x = -Math.PI / 2; scene.add(ocean);
+
+// Circuit Waypoints (16 scenic gates looping around tropical islands!)
+const GATE_COUNT = 16;
+const LAPS_TOTAL = 3;
+const gates = [];
+const waypoints = [];
+for (let i = 0; i < GATE_COUNT; i++) {
+  const a = (i / GATE_COUNT) * Math.PI * 2;
+  const rx = 215 + Math.sin(a * 3) * 58;
+  const rz = 185 + Math.cos(a * 2) * 44;
+  waypoints.push({ x: Math.cos(a) * rx, z: Math.sin(a) * rz });
+}
+
+// Materials
+const M = {
+  sand: new THREE.MeshStandardMaterial({ color: 0xebd49c, roughness: 0.95 }),
+  grass: new THREE.MeshStandardMaterial({ color: 0x5ca448, roughness: 0.9 }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.95 }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x2f8a42, roughness: 0.85 }),
+  rock: new THREE.MeshStandardMaterial({ color: 0x7d807e, roughness: 0.92 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.35 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x22e56b, roughness: 0.35 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xa67446, roughness: 0.85 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x1d405c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.8 }),
+  white: new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, metalness: 0.25, roughness: 0.22, clearcoat: 0.9 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.5, metalness: 0.6 }),
+};
+
+// Scenic tropical islands placed safely inside/outside the racing loop!
+const islands = [];
+function addIsland(x, z, r, h) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const beach = new THREE.Mesh(new THREE.CylinderGeometry(r*0.92, r*1.12, 2.2, 16), M.sand);
+  beach.position.y = 0.2; beach.receiveShadow=true; g.add(beach);
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(r*0.76, h, 14), M.grass);
+  hill.position.y = h*0.5 + 0.6; hill.castShadow=true; hill.receiveShadow=true; g.add(hill);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * 6.28, d = r * 0.55;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 7, 7), M.trunk);
+    t.position.set(Math.cos(a)*d, 4.2, Math.sin(a)*d); g.add(t);
+    const l = new THREE.Mesh(new THREE.ConeGeometry(2.8, 4.2, 7), M.leaf);
+    l.position.set(Math.cos(a)*d, 8.2, Math.sin(a)*d); g.add(l);
+  }
+  scene.add(g);
+  islands.push({ x, z, r: r * 1.05 });
+}
+addIsland(0, 0, 56, 32);
+addIsland(-95, -55, 34, 20);
+addIsland(90, 50, 38, 22);
+addIsland(-340, -140, 48, 30);
+addIsland(345, 130, 52, 34);
+addIsland(110, -320, 44, 26);
+
+// Build Buoy Gates + Floating Jump Ramps
+const ramps = [];
+for (let i = 0; i < GATE_COUNT; i++) {
+  const cur = waypoints[i], nxt = waypoints[(i + 1) % GATE_COUNT];
+  const yaw = Math.atan2(nxt.x - cur.x, nxt.z - cur.z);
+  const lx = cur.x + Math.cos(yaw) * 14, lz = cur.z - Math.sin(yaw) * 14;
+  const rx = cur.x - Math.cos(yaw) * 14, rz = cur.z + Math.sin(yaw) * 14;
+  const bL = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 3.8, 10), i === 0 ? new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xd97706, emissiveIntensity: 0.4 }) : M.red);
+  const bR = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 3.8, 10), i === 0 ? new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xd97706, emissiveIntensity: 0.4 }) : M.green);
+  bL.position.set(lx, 1.4, lz); bR.position.set(rx, 1.4, rz);
+  scene.add(bL, bR);
+  // Subtle overhead banner for start/finish gate #0
+  if (i === 0) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(30, 1.4, 0.8), new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xb45309, emissiveIntensity: 0.35 }));
+    bar.position.set(cur.x, 8.5, cur.z); bar.rotation.y = yaw; scene.add(bar);
+    for (const [bx, bz] of [[lx, lz], [rx, rz]]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 9, 8), M.dark);
+      p.position.set(bx, 4.5, bz); scene.add(p);
+    }
+  }
+  gates.push({ x: cur.x, z: cur.z, bL, bR, yaw });
+
+  // Place jump ramps between selected gates!
+  if (i % 4 === 2) {
+    const mx = (cur.x + nxt.x) * 0.5, mz = (cur.z + nxt.z) * 0.5;
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.7, 13.5), M.wood);
+    ramp.position.set(mx, 0.9, mz); ramp.rotation.y = yaw; ramp.rotation.x = -0.22;
+    scene.add(ramp);
+    ramps.push({ x: mx, z: mz, r: 6.2 });
+  }
+}
+
+// Speedboat Builder (front = +Z!)
+function makeBoat(stripeHex) {
+  const g = new THREE.Group();
+  const stripeMat = new THREE.MeshPhysicalMaterial({ color: stripeHex, metalness: 0.4, roughness: 0.24, clearcoat: 0.9 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.92, 6.2), M.white);
+  hull.position.y = 0.35; hull.castShadow = true; g.add(hull);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.78, 3.0, 4), M.white);
+  bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.position.set(0, 0.38, 4.15); bow.scale.set(1, 1, 0.52); g.add(bow);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.28, 5.4), stripeMat);
+  stripe.position.set(0, 0.52, -0.1); g.add(stripe);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.62, 1.4), M.glass);
+  wind.position.set(0, 1.02, 0.9); wind.rotation.x = -0.45; g.add(wind);
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.95, 0.75), M.dark);
+  motor.position.set(0, 0.45, -3.25); g.add(motor);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.9, 8), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0 }));
+  flame.rotation.x = -Math.PI / 2; flame.position.set(0, 0.45, -4.3); g.add(flame);
+  return { group: g, flame };
+}
+
+// Wake spray particle pool
+const wakePool = [];
+for (let i = 0; i < 80; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  m.visible = false; scene.add(m);
+  wakePool.push({ mesh: m, life: 0, maxLife: 0.7 });
+}
+let wkIdx = 0;
+function emitWake(x, z, big = false) {
+  const p = wakePool[wkIdx++ % wakePool.length];
+  p.mesh.position.set(x + (Math.random()-0.5)*0.6, 0.25, z + (Math.random()-0.5)*0.6);
+  p.mesh.scale.setScalar(big ? 1.5 : 0.75); p.mesh.material.opacity = big ? 0.65 : 0.42;
+  p.mesh.visible = true; p.life = p.maxLife = big ? 0.9 : 0.6;
+}
+
+// Audio
+let audioCtx=null, sfxOn=true, engOsc=null, engGain=null;
+function initAudio(){
+  if(audioCtx)return;
+  try{
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    engOsc=audioCtx.createOscillator(); engOsc.type='sawtooth'; engOsc.frequency.value=55;
+    const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=260;
+    engGain=audioCtx.createGain(); engGain.gain.value=0;
+    engOsc.connect(f); f.connect(engGain); engGain.connect(audioCtx.destination); engOsc.start();
+  }catch(e){}
+}
+function chime(f1,f2,d=0.14){if(!sfxOn||!audioCtx||audioCtx.state!=='running')return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.setValueAtTime(f1,now);o.frequency.exponentialRampToValueAtTime(f2,now+d);g.gain.setValueAtTime(0.14,now);g.gain.exponentialRampToValueAtTime(0.001,now+d);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+d+0.02);}
+
+// Player & AI Rival Boats
+const playerMesh = makeBoat(0xff3b30); scene.add(playerMesh.group);
+const player = { x:0, y:0, z:0, vy:0, heading:0, speed:0, boost:100, gateIdx:1, lap:1, progress:0, airborne:false };
+const aiColors = [0xffc400, 0x22e56b, 0x9b5de5, 0x00e5ff];
+const aiBoats = aiColors.map((col, idx) => {
+  const m = makeBoat(col); scene.add(m.group);
+  return { name:`AI-${idx+1}`, mesh:m, x:0, y:0, z:0, heading:0, speed:26+idx*2.6, baseSpd:27+idx*2.8, gateIdx:1, lap:1, progress:0 };
+});
+
+let started=false, finished=false, raceTime=0, wakeTick=0, keys={}, touchL=false, touchR=false, touchGas=false, touchBrk=false, touchBoost=false, toastTimer;
+let bestTime = Number(localStorage.getItem('hj_bestT') || 0);
+function fmtTime(s){const m=Math.floor(s/60), r=Math.floor(s%60);return `${m}:${String(r).padStart(2,'0')}`;}
+document.getElementById('bestTime').textContent = bestTime > 0 ? fmtTime(bestTime) : '--:--';
+const toastEl=document.getElementById('toast');
+function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.opacity=0,1400);}
+
+function resetRace() {
+  const s = waypoints[0], n = waypoints[1];
+  const h = Math.atan2(n.x - s.x, n.z - s.z);
+  player.x = s.x; player.z = s.z; player.y = 0; player.vy = 0; player.heading = h; player.speed = 0;
+  player.boost = 100; player.gateIdx = 1; player.lap = 1; player.progress = 0; player.airborne = false;
+  aiBoats.forEach((b, i) => {
+    const off = (i - 1.5) * 6.5;
+    b.x = s.x + Math.cos(h) * off; b.z = s.z - Math.sin(h) * off - 4;
+    b.y = 0; b.heading = h; b.speed = 0; b.gateIdx = 1; b.lap = 1; b.progress = 0;
+  });
+  raceTime = 0; finished = false;
+  document.getElementById('endOverlay').classList.remove('show');
+  toast('GO! HIT THE BUOY GATES!');
+}
+
+addEventListener('keydown',e=>{const k=e.key===' '?'Space':e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright','Space'].includes(k))e.preventDefault();if(k==='m'){sfxOn=!sfxOn;document.getElementById('sfxBtn').textContent=sfxOn?'SFX: ON (M)':'SFX: OFF (M)';if(!sfxOn&&engGain)engGain.gain.value=0;}});
+addEventListener('keyup',e=>keys[e.key===' '?'Space':e.key.toLowerCase()]=false);
+document.getElementById('sfxBtn').addEventListener('click',()=>{sfxOn=!sfxOn;document.getElementById('sfxBtn').textContent=sfxOn?'SFX: ON (M)':'SFX: OFF (M)';if(!sfxOn&&engGain)engGain.gain.value=0;});
+const bindBtn=(id,fn)=>{const el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();initAudio();fn(true);},{passive:false});['touchend','touchcancel'].forEach(ev=>el.addEventListener(ev,()=>fn(false)));};
+bindBtn('mL',v=>touchL=v); bindBtn('mR',v=>touchR=v); bindBtn('mGas',v=>touchGas=v); bindBtn('mBrk',v=>touchBrk=v); bindBtn('mBoost',v=>touchBoost=v);
+document.getElementById('playBtn').addEventListener('click',()=>{initAudio();document.getElementById('startOverlay').style.display='none';started=true;resetRace();});
+document.getElementById('replayBtn').addEventListener('click',resetRace);
+
+const mapC=document.getElementById('minimap'), mctx=mapC.getContext('2d');
+function drawMap(){
+  const w=mapC.width, c=w*0.5, sc=(w*0.44)/300;
+  mctx.fillStyle='#0a3556'; mctx.fillRect(0,0,w,w);
+  mctx.fillStyle='#5ca448';
+  islands.forEach(isl=>{mctx.beginPath();mctx.arc(c+isl.x*sc,c+isl.z*sc,Math.max(3,isl.r*sc*0.85),0,Math.PI*2);mctx.fill();});
+  mctx.strokeStyle='rgba(255,255,255,0.4)'; mctx.lineWidth=2; mctx.beginPath();
+  waypoints.forEach((p,i)=>{const px=c+p.x*sc,pz=c+p.z*sc;if(i===0)mctx.moveTo(px,pz);else mctx.lineTo(px,pz);});
+  mctx.closePath(); mctx.stroke();
+  const ng=waypoints[player.gateIdx];
+  mctx.fillStyle='#00e5ff'; mctx.beginPath(); mctx.arc(c+ng.x*sc,c+ng.z*sc,4,0,Math.PI*2); mctx.fill();
+  mctx.fillStyle='#ffc400'; aiBoats.forEach(b=>mctx.fillRect(c+b.x*sc-2,c+b.z*sc-2,4,4));
+  mctx.fillStyle='#ff3b30'; mctx.beginPath(); mctx.arc(c+player.x*sc,c+player.z*sc,3.8,0,Math.PI*2); mctx.fill();
+}
+
+const clock=new THREE.Clock(); let simT=0, mapTick=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.045); simT+=dt;
+  oceanUniforms.uTime.value=simT;
+  gates.forEach((g,i)=>{const wy=getWaveY(g.x,g.z,simT);g.bL.position.y=wy+1.2;g.bR.position.y=wy+1.2;});
+  if(!started){
+    const a=simT*0.18; camera.position.set(Math.cos(a)*260, 58, Math.sin(a)*240); camera.lookAt(0,0,0);
+    renderer.render(scene,camera); return;
+  }
+  if(!finished){
+    raceTime += dt;
+    const gas = keys.w || keys.arrowup || touchGas;
+    const brk = keys.s || keys.arrowdown || touchBrk;
+    const steer = ((keys.a || keys.arrowleft || touchL) ? 1 : 0) - ((keys.d || keys.arrowright || touchR) ? 1 : 0);
+    const boosting = (keys.shift || touchBoost) && player.boost > 2 && (gas || player.speed > 4);
+
+    if (boosting) { player.speed += 30 * dt; player.boost = Math.max(0, player.boost - 28 * dt); }
+    else { player.boost = Math.min(100, player.boost + 11 * dt); }
+    if (gas) player.speed += 20 * dt;
+    else if (brk) player.speed -= 26 * dt;
+    else player.speed *= Math.pow(0.982, dt * 60);
+    player.speed = Math.max(-10, Math.min(boosting ? 56 : 40, player.speed));
+    player.heading += steer * (1.85 - Math.min(0.6, Math.abs(player.speed) * 0.01)) * dt;
+
+    player.x += Math.sin(player.heading) * player.speed * dt;
+    player.z += Math.cos(player.heading) * player.speed * dt;
+
+    // Island bounce collision
+    for (const isl of islands) {
+      const dx = player.x - isl.x, dz = player.z - isl.z, d = Math.hypot(dx, dz) || 0.01;
+      if (d < isl.r + 2.2) { player.x = isl.x + (dx/d)*(isl.r+2.2); player.z = isl.z + (dz/d)*(isl.r+2.2); player.speed *= 0.6; }
+    }
+    // Jump ramps!
+    for (const r of ramps) {
+      if (!player.airborne && Math.hypot(player.x - r.x, player.z - r.z) < r.r && player.speed > 12) {
+        player.vy = 13.5 + player.speed * 0.14; player.airborne = true;
+        chime(260, 620, 0.2); toast('✈ BIG AIR!');
+      }
+    }
+    const wy = getWaveY(player.x, player.z, simT);
+    if (player.airborne) {
+      player.vy -= 24 * dt; player.y += player.vy * dt;
+      if (player.y <= wy) { player.y = wy; player.vy = 0; player.airborne = false; for(let k=0;k<6;k++)emitWake(player.x,player.z,true); chime(180,90,0.12); }
+    } else {
+      player.y = THREE.MathUtils.lerp(player.y, wy, dt * 10);
+    }
+
+    playerMesh.group.position.set(player.x, player.y, player.z);
+    playerMesh.group.rotation.y = player.heading;
+    playerMesh.group.rotation.z = THREE.MathUtils.lerp(playerMesh.group.rotation.z, -steer * 0.26, dt * 7);
+    playerMesh.group.rotation.x = player.airborne ? -player.vy * 0.035 : -0.05;
+    playerMesh.flame.material.opacity = boosting ? (0.7 + Math.random()*0.3) : 0;
+
+    if (!player.airborne && Math.abs(player.speed) > 6 && (wakeTick += dt) > 0.04) {
+      wakeTick = 0;
+      emitWake(player.x - Math.sin(player.heading)*3.2, player.z - Math.cos(player.heading)*3.2, boosting);
+    }
+
+    // Gate check
+    const tg = waypoints[player.gateIdx];
+    const gDist = Math.hypot(player.x - tg.x, player.z - tg.z);
+    if (gDist < 20) {
+      player.gateIdx = (player.gateIdx + 1) % GATE_COUNT;
+      player.progress++;
+      player.boost = Math.min(100, player.boost + 18);
+      chime(520, 880, 0.14);
+      if (player.gateIdx === 1 && player.progress >= GATE_COUNT) {
+        player.lap++;
+        if (player.lap > LAPS_TOTAL) {
+          finished = true;
+          const pos = 1 + aiBoats.filter(b => b.progress > player.progress).length;
+          if (bestTime === 0 || raceTime < bestTime) { bestTime = raceTime; localStorage.setItem('hj_bestT', bestTime); }
+          document.getElementById('endTitle').textContent = pos === 1 ? '🏆 1ST PLACE!' : `${pos}TH PLACE!`;
+          document.getElementById('endPos').textContent = `${pos}/5`;
+          document.getElementById('endTime').textContent = fmtTime(raceTime);
+          document.getElementById('endBest').textContent = fmtTime(bestTime);
+          document.getElementById('endOverlay').classList.add('show');
+        } else toast(`LAP ${player.lap} / ${LAPS_TOTAL}!`);
+      }
+    }
+
+    // AI Boats racing smoothly around circuit
+    for (const b of aiBoats) {
+      const bt = waypoints[b.gateIdx];
+      const targetH = Math.atan2(bt.x - b.x, bt.z - b.z);
+      let diff = ((targetH - b.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      b.heading += Math.max(-2.2 * dt, Math.min(2.2 * dt, diff * 3.0 * dt));
+      b.speed = THREE.MathUtils.lerp(b.speed, b.baseSpd + Math.sin(simT + b.baseSpd) * 3.5, dt * 1.6);
+      b.x += Math.sin(b.heading) * b.speed * dt;
+      b.z += Math.cos(b.heading) * b.speed * dt;
+      b.y = getWaveY(b.x, b.z, simT);
+      b.mesh.group.position.set(b.x, b.y, b.z);
+      b.mesh.group.rotation.y = b.heading;
+      b.mesh.group.rotation.z = -diff * 0.25;
+      if (Math.hypot(b.x - bt.x, b.z - bt.z) < 20) {
+        b.gateIdx = (b.gateIdx + 1) % GATE_COUNT;
+        b.progress++;
+      }
+      // Player-vs-AI bump collision
+      const dx = player.x - b.x, dz = player.z - b.z, d = Math.hypot(dx, dz);
+      if (d < 4.6 && d > 0.01 && !player.airborne) {
+        const push = (4.6 - d) * 0.5;
+        player.x += (dx/d)*push; player.z += (dz/d)*push;
+        b.x -= (dx/d)*push; b.z -= (dz/d)*push;
+        player.speed *= 0.92;
+      }
+    }
+
+    // Dynamic chase camera
+    const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, boosting ? 79 : 68 + Math.min(8, player.speed * 0.16), dt * 4);
+    camera.updateProjectionMatrix();
+    camera.position.lerp(new THREE.Vector3(player.x - fx * 12.5, Math.max(4, player.y + 5.6), player.z - fz * 12.5), 1 - Math.pow(0.001, dt));
+    camera.lookAt(player.x + fx * 10, player.y + 1.2, player.z + fz * 10);
+    sun.target.position.set(player.x, 0, player.z); sun.position.set(player.x + 160, 220, player.z + 120); sky.position.copy(player.position || camera.position);
+
+    if (sfxOn && engOsc && engGain && audioCtx && audioCtx.state === 'running') {
+      engOsc.frequency.setTargetAtTime(52 + Math.abs(player.speed) * 2.1, audioCtx.currentTime, 0.05);
+      engGain.gain.setTargetAtTime(0.025 + Math.abs(player.speed) * 0.0008, audioCtx.currentTime, 0.08);
+    }
+
+    const pos = 1 + aiBoats.filter(b => b.progress > player.progress).length;
+    document.getElementById('posVal').textContent = `${pos}/5`;
+    document.getElementById('lapVal').textContent = `${Math.min(LAPS_TOTAL, player.lap)}/${LAPS_TOTAL}`;
+    document.getElementById('timeVal').textContent = fmtTime(raceTime);
+    document.getElementById('spdVal').textContent = Math.round(Math.abs(player.speed) * 3.0);
+    document.getElementById('boostFill').style.width = `${player.boost}%`;
+    const angToGate = Math.atan2(tg.x - player.x, tg.z - player.z);
+    const rel = ((angToGate - player.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    document.getElementById('dirHint').textContent = Math.abs(rel) < 0.35 ? `GATE ↑ ${Math.round(gDist)}m` : rel > 0 ? `GATE ↰ ${Math.round(gDist)}m` : `GATE ↱ ${Math.round(gDist)}m`;
+    if ((mapTick++ % 3) === 0) drawMap();
+  }
+  wakePool.forEach(p=>{if(p.life>0){p.life-=dt;p.mesh.position.y+=dt*0.8;p.mesh.scale.multiplyScalar(1+dt*1.1);p.mesh.material.opacity=Math.max(0,(p.life/p.maxLife)*0.55);if(p.life<=0)p.mesh.visible=false;}});
+  renderer.render(scene, camera);
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+loadingEl.style.opacity='0'; setTimeout(()=>loadingEl.style.display='none',300);
+animate();
+})();
+</script>
+</body>
+</html>

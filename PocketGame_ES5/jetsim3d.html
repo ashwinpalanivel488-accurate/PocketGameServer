@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1e5c94">
+<title>SKYSTRIKE 3D – Fighter Jet Sim</title>
+<style>
+:root{--gold:#ffc400;--cyan:#00e5ff;--green:#22e56b;--red:#ff3b30}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6cb4ec;font-family:'Segoe UI',Inter,Roboto,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+
+#minimapWrap{position:absolute;left:12px;top:12px;padding:3px;width:142px;height:142px;background:rgba(6,16,28,.82);border:1.5px solid rgba(0,229,255,.45);border-radius:50%;overflow:hidden}
+#minimap{width:136px;height:136px;display:block;border-radius:50%;background:#07243d}
+#quickBtns{position:absolute;left:162px;top:12px;display:flex;gap:5px;pointer-events:auto}
+.qBtn{border:1px solid rgba(255,255,255,.28);background:rgba(8,18,30,.82);color:#fff;padding:5px 9px;font-size:10px;font-weight:900;letter-spacing:.6px;cursor:pointer;transform:skewX(-10deg);text-decoration:none}
+.qBtn:hover{border-color:var(--gold);color:var(--gold)}
+
+#topRight{position:absolute;right:14px;top:12px;display:flex;gap:5px}
+.chip{background:rgba(6,16,28,.86);border:1.5px solid rgba(255,255,255,.26);padding:5px 13px;transform:skewX(-12deg);display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.chip small,.chip span{display:inline-block;transform:skewX(12deg)}
+.chip small{font-size:9px;color:#cbd5e1;font-weight:800;letter-spacing:1.1px}
+.chip span{font-size:18px;font-weight:900;line-height:1}
+#tgtChip{border-left:4px solid var(--red)}#tgtVal{color:#ff5b62}
+#ringChip{border-left:4px solid var(--gold)}#ringVal{color:var(--gold)}
+#scoreChip{border-left:4px solid var(--cyan)}#scoreVal{color:var(--cyan)}
+
+/* Aviation HUD center reticle & flight data */
+#reticle{position:fixed;left:50%;top:50%;width:42px;height:42px;border:1.5px solid rgba(34,229,107,.75);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#reticle:before{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#22e56b;transform:translate(-50%,-50%)}
+#reticle.lock{border-color:#ff3b30;box-shadow:0 0 14px rgba(255,59,48,.85)}
+#reticle.lock:before{background:#ff3b30}
+
+#flightData{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:16px;background:rgba(6,16,28,.76);border:1px solid rgba(34,229,107,.45);padding:7px 20px;font-variant-numeric:tabular-nums}
+.fdItem b{display:block;font-size:20px;color:#22e56b;line-height:1}.fdItem span{font-size:8.5px;letter-spacing:1.3px;color:#cbd5e1;font-weight:900}
+
+#help{position:absolute;left:14px;bottom:16px;font-size:10px;color:rgba(255,255,255,.88);text-shadow:0 1px 4px #000;line-height:1.5}
+#help b{color:var(--gold)}
+#toast{position:absolute;left:50%;top:16%;transform:translateX(-50%) skewX(-10deg);padding:6px 18px;font-size:12px;font-weight:900;letter-spacing:1px;opacity:0;transition:opacity .2s;white-space:nowrap;border-left:3px solid var(--green);border-right:3px solid var(--green);background:rgba(6,16,28,.88)}
+
+#startOverlay{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:space-between;padding:34px 40px;background:linear-gradient(90deg,rgba(6,16,32,.8) 0%,rgba(6,16,32,.18) 58%,rgba(6,16,32,.52) 100%);z-index:25}
+#lobbyLeft{max-width:450px}
+#lobbyTag{display:inline-block;background:var(--green);color:#04180c;font-size:10.5px;font-weight:900;letter-spacing:2px;padding:4px 12px;transform:skewX(-12deg);margin-bottom:10px}
+#lobbyLeft h1{margin:0;font-size:56px;line-height:.94;font-weight:900;font-style:italic;text-shadow:0 6px 24px rgba(0,0,0,.6)}
+#lobbyLeft h1 span{color:var(--gold)}
+#lobbyLeft p{margin:12px 0 0;font-size:13px;color:#e5e7eb;line-height:1.5;text-shadow:0 2px 8px #000}
+#lobbyRight{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.primaryBtn{background:linear-gradient(135deg,#ffc400,#ff7a00);color:#111;border:2px solid #fff3b0;padding:15px 52px;font-size:21px;font-weight:900;font-style:italic;letter-spacing:2.4px;cursor:pointer;transform:skewX(-10deg);box-shadow:0 10px 30px rgba(255,150,0,.45)}
+
+#mobile{position:absolute;inset:0;display:none;pointer-events:none}
+#joyBase{position:absolute;left:18px;bottom:68px;width:116px;height:116px;border-radius:50%;background:rgba(6,16,28,.45);border:2px solid rgba(34,229,107,.45);pointer-events:auto;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.84);border:2px solid var(--gold);transform:translate(-50%,-50%);pointer-events:none}
+.mBtn{pointer-events:auto;position:absolute;border:2px solid rgba(255,255,255,.42);background:rgba(6,16,28,.75);color:#fff;font-weight:900;border-radius:50%;display:grid;place-items:center;font-size:10px;touch-action:none}
+#mFire{right:18px;bottom:78px;width:78px;height:78px;background:rgba(239,68,68,.9);font-size:12px;border-color:#fca5a5}
+#mBoost{right:108px;bottom:78px;width:62px;height:62px;background:rgba(255,160,0,.85);color:#111}
+#mBrake{right:18px;bottom:168px;width:54px;height:54px;background:rgba(0,180,255,.78)}
+
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#1d6bb8,#80c7ff);color:#041a2b;z-index:40;transition:opacity .3s}
+#loading strong{font-size:34px;font-style:italic;letter-spacing:4px}
+@media (pointer:coarse),(max-width:900px){
+  #help{display:none}#mobile{display:block}
+  #minimapWrap{width:92px;height:92px;left:8px;top:8px}#minimap{width:86px;height:86px}
+  #quickBtns{left:108px;top:8px;flex-direction:column}
+  #topRight{right:8px;top:8px;gap:3px}.chip{padding:4px 9px}.chip span{font-size:14px}
+  #flightData{bottom:10px;padding:4px 12px;gap:10px}.fdItem b{font-size:15px}
+  #startOverlay{flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px}
+  #lobbyLeft h1{font-size:38px}#lobbyRight{align-items:flex-start;margin-top:14px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="reticle"></div>
+<div id="loading"><div><strong>SKYSTRIKE 3D</strong><div>Preparing island airbases & fighter jet…</div></div></div>
+
+<div id="hud">
+  <div id="minimapWrap"><canvas id="minimap" width="140" height="140"></canvas></div>
+  <div id="quickBtns">
+    <button class="qBtn" id="resetBtn">↺ RUNWAY (R)</button>
+    <button class="qBtn" id="sfxBtn">SFX: ON (M)</button>
+    <a class="qBtn" href="index.html">← HUB</a>
+  </div>
+  <div id="topRight">
+    <div class="chip" id="tgtChip"><small>TARGETS</small><span id="tgtVal">10</span></div>
+    <div class="chip" id="ringChip"><small>RINGS</small><span id="ringVal">0/12</span></div>
+    <div class="chip" id="scoreChip"><small>SCORE</small><span id="scoreVal">0</span></div>
+  </div>
+  <div id="toast"></div>
+  <div id="flightData">
+    <div class="fdItem"><b id="spdVal">240</b><span>KTS</span></div>
+    <div class="fdItem"><b id="altVal">85</b><span>ALT (M)</span></div>
+    <div class="fdItem"><b id="hdgVal">N</b><span>HDG</span></div>
+  </div>
+  <div id="help"><b>W/S</b> Pitch · <b>A/D</b> Roll & Turn · <b>SHIFT</b> Afterburner · <b>CTRL</b> Brake/Land<br><b>SPACE</b> Fire Homing Missile · <b>R</b> Return to Runway · <b>M</b> SFX</div>
+  <div id="mobile">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button class="mBtn" id="mBrake">SLOW</button>
+    <button class="mBtn" id="mBoost">BOOST</button>
+    <button class="mBtn" id="mFire">MISSILE</button>
+  </div>
+</div>
+
+<div id="startOverlay">
+  <div id="lobbyLeft">
+    <div id="lobbyTag">FLIGHT SIM • ISLAND OPS</div>
+    <h1>SKY<span>STRIKE</span></h1>
+    <p>Take off from island airbase runways, fly through 12 golden stunt rings, lock & launch homing missiles at enemy radar towers & aerial drones, and stick smooth runway landings!</p>
+  </div>
+  <div id="lobbyRight">
+    <button class="primaryBtn" id="playBtn">LAUNCH</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const loadingEl=document.getElementById('loading');
+if(!window.THREE){loadingEl.innerHTML='<div><strong>3D ENGINE NOT LOADED</strong></div>';return;}
+addEventListener('error',ev=>{loadingEl.style.display='grid';loadingEl.style.opacity='1';loadingEl.innerHTML='<div><strong>ERROR</strong><div>'+ev.message+'</div></div>';});
+
+const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.4 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+document.getElementById('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbce0fa);
+scene.fog = new THREE.FogExp2(0xc4e2f7, 0.00055);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 4500);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x4b93bf, 1.35));
+const sun = new THREE.DirectionalLight(0xfff8eb, 2.25);
+sun.position.set(220, 340, 180); scene.add(sun);
+
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(3800, 28, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=clamp(d.y,0.0,1.0); vec3 c=mix(vec3(0.84,0.95,1.0),vec3(0.14,0.50,0.90),smoothstep(0.0,0.85,h)); float s=max(dot(d,normalize(vec3(0.55,0.65,0.4))),0.0); c+=vec3(1.0,0.97,0.88)*(pow(s,14.0)*0.4+smoothstep(0.997,0.9992,s)*1.3); gl_FragColor=vec4(c,1.0); }`
+  })
+);
+scene.add(sky);
+
+// Ocean
+const ocean = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x167bb3, roughness: 0.35, metalness: 0.15 }));
+ocean.rotation.x = -Math.PI/2; scene.add(ocean);
+
+// Clouds
+const clouds = [];
+for (let i = 0; i < 40; i++) {
+  const cm = new THREE.Mesh(new THREE.BoxGeometry(80+Math.random()*110, 14+Math.random()*12, 48+Math.random()*70), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+  cm.position.set((Math.random()-0.5)*3200, 180+Math.random()*160, (Math.random()-0.5)*3200);
+  scene.add(cm); clouds.push(cm);
+}
+
+const M = {
+  sand: new THREE.MeshStandardMaterial({ color: 0xebd49c, roughness: 0.95 }),
+  grass: new THREE.MeshStandardMaterial({ color: 0x5ca448, roughness: 0.92 }),
+  rock: new THREE.MeshStandardMaterial({ color: 0x7e8388, roughness: 0.9 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.85 }),
+  runway: new THREE.MeshStandardMaterial({ color: 0x4b525c, roughness: 0.86 }),
+  white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  red: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0x991b1b, emissiveIntensity: 0.5 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xd97706, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 }),
+  jetBody: new THREE.MeshStandardMaterial({ color: 0x8d9aa8, metalness: 0.62, roughness: 0.28 }),
+  jetDark: new THREE.MeshStandardMaterial({ color: 0x262e38, metalness: 0.6, roughness: 0.35 }),
+  canopy: new THREE.MeshPhysicalMaterial({ color: 0x1a3852, roughness: 0.08, metalness: 0.4, clearcoat: 1.0, transparent: true, opacity: 0.82 }),
+};
+
+// Islands + 2 Marked Concrete Airbase Runways!
+const islands = [];
+const runways = [];
+function addIsland(x, z, r, h, hasRunway = false) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*0.92, r*1.12, 4, 20), M.sand); base.position.y = 1; g.add(base);
+  const turf = new THREE.Mesh(new THREE.CylinderGeometry(r*0.84, r*0.94, 4.4, 20), M.grass); turf.position.y = 1.6; g.add(turf);
+  if (hasRunway) {
+    // Long concrete landing strip along Z with white dashed centerline & edge lights!
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(28, 0.8, 220), M.runway); rw.position.y = 4.1; g.add(rw);
+    for (let pz = -92; pz <= 92; pz += 18) {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 9), M.white); s.rotation.x = -Math.PI/2; s.position.set(0, 4.55, pz); g.add(s);
+    }
+    for (let pz = -100; pz <= 100; pz += 25) {
+      for (const sx of [-13, 13]) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.9, 6, 6), M.gold); l.position.set(sx, 4.9, pz); g.add(l);
+      }
+    }
+    runways.push({ x, z, hw: 16, hd: 112, y: 4.5 });
+  } else {
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(r*0.62, h, 12), M.rock); peak.position.y = h*0.5 + 2.5; g.add(peak);
+    if (h > 85) {
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r*0.24, h*0.32, 12), M.snow); cap.position.y = h*0.86 + 2.5; g.add(cap);
+    }
+  }
+  scene.add(g);
+  islands.push({ x, z, r });
+}
+addIsland(0, 0, 145, 40, true);
+addIsland(0, -980, 150, 40, true);
+addIsland(-540, -340, 120, 118, false);
+addIsland(580, -480, 135, 132, false);
+addIsland(-620, -920, 110, 96, false);
+addIsland(520, -1040, 125, 125, false);
+addIsland(240, 460, 100, 88, false);
+addIsland(-420, 380, 115, 104, false);
+
+// 12 Glowing Gold Stunt Rings!
+const rings = [];
+for (let i = 0; i < 12; i++) {
+  const rx = (i % 2 === 0 ? -1 : 1) * (120 + (i % 3) * 120);
+  const rz = -120 - i * 85;
+  const ry = 70 + (i % 3) * 32;
+  const m = new THREE.Mesh(new THREE.TorusGeometry(18, 1.4, 10, 26), M.gold);
+  m.position.set(rx, ry, rz); m.rotation.y = (i % 3 - 1) * 0.25; scene.add(m);
+  rings.push({ mesh: m, x: rx, y: ry, z: rz, taken: false });
+}
+
+// 10 Destructible Targets (aerial drones + island radar towers!)
+const targets = [];
+for (let i = 0; i < 10; i++) {
+  const isl = islands[i % islands.length];
+  const isDrone = i >= 4;
+  const tx = isDrone ? (Math.random()-0.5)*1100 : isl.x + (i % 2 ? 38 : -38);
+  const ty = isDrone ? 85 + Math.random()*75 : 16;
+  const tz = isDrone ? -200 - i * 95 : isl.z + (i % 2 ? -30 : 30);
+  const m = new THREE.Mesh(isDrone ? new THREE.OctahedronGeometry(8, 0) : new THREE.BoxGeometry(10, 18, 10), M.red);
+  m.position.set(tx, ty, tz); scene.add(m);
+  targets.push({ mesh: m, x: tx, y: ty, z: tz, alive: true, drone: isDrone, phase: i * 1.3 });
+}
+
+// Build 3D Fighter Jet (facing -Z forward!)
+const jet = new THREE.Group();
+{
+  const fus = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 14), M.jetBody); jet.add(fus);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(1.45, 5.2, 8), M.jetDark);
+  nose.rotation.x = -Math.PI/2; nose.position.z = -9.6; jet.add(nose);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), M.canopy);
+  canopy.scale.set(0.85, 0.72, 1.95); canopy.position.set(0, 1.25, -2.6); jet.add(canopy);
+  // Delta wings
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.28, 4.8), M.jetBody);
+  wL.position.set(0, -0.1, 1.6); jet.add(wL);
+  // Twin angled tail fins
+  for (const sx of [-1.2, 1.2]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 2.8), M.jetDark);
+    fin.position.set(sx, 1.6, 5.2); fin.rotation.z = sx * -0.25; jet.add(fin);
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 2.4, 10), M.jetDark);
+    eng.rotation.x = Math.PI/2; eng.position.set(sx * 0.65, 0, 7.2); jet.add(eng);
+  }
+}
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.7 });
+const afterburner = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5.5, 10), flameMat);
+afterburner.rotation.x = Math.PI/2; afterburner.position.set(0, 0, 10.6); jet.add(afterburner);
+scene.add(jet);
+
+// Missiles & Explosion pool
+const missiles = [];
+const booms = [];
+for (let i = 0; i < 40; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffaa33 : 0xff3b30, transparent: true, opacity: 0 }));
+  m.visible = false; scene.add(m); booms.push({ mesh: m, life: 0, maxLife: 0.6 });
+}
+let boomIdx = 0;
+function explode(x, y, z) {
+  for (let i = 0; i < 6; i++) {
+    const b = booms[boomIdx++ % booms.length];
+    b.mesh.position.set(x+(Math.random()-0.5)*10, y+(Math.random()-0.5)*10, z+(Math.random()-0.5)*10);
+    b.mesh.scale.setScalar(1.0); b.mesh.material.opacity = 0.95; b.mesh.visible = true; b.life = 0.55;
+  }
+}
+
+// Audio
+let audioCtx=null, sfxOn=true, jetGain=null, jetOsc=null;
+function initAudio(){
+  if(audioCtx)return;
+  try{
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    jetOsc=audioCtx.createOscillator(); jetOsc.type='sawtooth'; jetOsc.frequency.value=68;
+    const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=220;
+    jetGain=audioCtx.createGain(); jetGain.gain.value=0;
+    jetOsc.connect(f); f.connect(jetGain); jetGain.connect(audioCtx.destination); jetOsc.start();
+  }catch(e){}
+}
+function playTone(f1,f2,d=0.18,v=0.15,t='sawtooth'){if(!sfxOn||!audioCtx||audioCtx.state!=='running')return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f1,now);o.frequency.exponentialRampToValueAtTime(f2,now+d);g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(0.001,now+d);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+d+0.02);}
+
+// Flight State
+const plane = { x:0, y:58, z:40, yaw:0, pitch:0, roll:0, spd:110 };
+let started=false, score=0, ringsGot=0, fireCd=0, landCooldown=0, keys={}, mBoost=false, mBrake=false, joyX=0, joyY=0, joyId=null, toastTimer;
+const toastEl=document.getElementById('toast');
+function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.opacity=0,1700);}
+function resetRunway(){
+  plane.x=0; plane.y=60; plane.z=80; plane.yaw=0; plane.pitch=0; plane.roll=0; plane.spd=115;
+  toast('AIRBORNE — FLY OVER ISLANDS & LOCK TARGETS!');
+}
+function fireMissile(){
+  if(!started||fireCd>0)return;
+  fireCd=0.35;
+  const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(plane.pitch,plane.yaw,plane.roll,'YXZ')).normalize();
+  // Lock nearest alive target in front!
+  let lock=null, bestD=750;
+  for(const t of targets){
+    if(!t.alive)continue;
+    const to=new THREE.Vector3(t.x-plane.x,t.y-plane.y,t.z-plane.z);
+    const d=to.length();
+    if(d<bestD && to.normalize().dot(dir)>0.78){bestD=d;lock=t;}
+  }
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,3.4,6),M.white);
+  m.rotation.x=Math.PI/2; m.position.set(plane.x,plane.y-1,plane.z); scene.add(m);
+  missiles.push({ mesh:m, dir, tgt:lock, spd:320, life:4.5 });
+  playTone(620,160,0.22,0.14);
+}
+
+addEventListener('keydown',e=>{const k=e.key===' '?'Space':e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright','Space'].includes(k))e.preventDefault();if(k==='Space')fireMissile();if(k==='r')resetRunway();if(k==='m'){sfxOn=!sfxOn;document.getElementById('sfxBtn').textContent=sfxOn?'SFX: ON (M)':'SFX: OFF (M)';if(!sfxOn&&jetGain)jetGain.gain.value=0;}});
+addEventListener('keyup',e=>keys[e.key===' '?'Space':e.key.toLowerCase()]=false);
+document.getElementById('resetBtn').addEventListener('click',resetRunway);
+document.getElementById('sfxBtn').addEventListener('click',()=>{sfxOn=!sfxOn;document.getElementById('sfxBtn').textContent=sfxOn?'SFX: ON (M)':'SFX: OFF (M)';if(!sfxOn&&jetGain)jetGain.gain.value=0;});
+const jb=document.getElementById('joyBase'), jk=document.getElementById('joyKnob');
+function updJoy(cx,cy){const r=jb.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2,mr=r.width*0.42;let dx=cx-ox,dy=cy-oy,d=Math.hypot(dx,dy);if(d>mr){dx=dx/d*mr;dy=dy/d*mr;}jk.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;joyX=dx/mr;joyY=dy/mr;}
+jb.addEventListener('touchstart',e=>{e.preventDefault();initAudio();if(joyId===null&&e.changedTouches.length){joyId=e.changedTouches[0].identifier;updJoy(e.changedTouches[0].clientX,e.changedTouches[0].clientY);}},{passive:false});
+jb.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joyId)updJoy(t.clientX,t.clientY);},{passive:false});
+['touchend','touchcancel'].forEach(ev=>jb.addEventListener(ev,e=>{for(const t of e.changedTouches)if(t.identifier===joyId){joyId=null;joyX=0;joyY=0;jk.style.transform='translate(-50%,-50%)';}}));
+document.getElementById('mFire').addEventListener('touchstart',e=>{e.preventDefault();initAudio();fireMissile();},{passive:false});
+document.getElementById('mBoost').addEventListener('touchstart',e=>{e.preventDefault();mBoost=true;},{passive:false});['touchend','touchcancel'].forEach(ev=>document.getElementById('mBoost').addEventListener(ev,()=>mBoost=false));
+document.getElementById('mBrake').addEventListener('touchstart',e=>{e.preventDefault();mBrake=true;},{passive:false});['touchend','touchcancel'].forEach(ev=>document.getElementById('mBrake').addEventListener(ev,()=>mBrake=false));
+document.getElementById('playBtn').addEventListener('click',()=>{initAudio();document.getElementById('startOverlay').style.display='none';started=true;resetRunway();});
+
+const mapC=document.getElementById('minimap'), mctx=mapC.getContext('2d');
+function drawMap(){
+  const w=mapC.width, c=w*0.5, sc=(w*0.44)/700;
+  mctx.fillStyle='#07243d'; mctx.fillRect(0,0,w,w);
+  mctx.fillStyle='#4b8d42';
+  islands.forEach(i=>{const rx=c+(i.x-plane.x)*sc,rz=c+(i.z-plane.z)*sc;mctx.beginPath();mctx.arc(rx,rz,Math.max(3,i.r*sc),0,Math.PI*2);mctx.fill();});
+  mctx.fillStyle='#9aa0a6'; runways.forEach(r=>mctx.fillRect(c+(r.x-plane.x-r.hw)*sc,c+(r.z-plane.z-r.hd)*sc,Math.max(2,r.hw*2*sc),Math.max(6,r.hd*2*sc)));
+  mctx.fillStyle='#ffc400'; rings.forEach(r=>{if(!r.taken)mctx.fillRect(c+(r.x-plane.x)*sc-2,c+(r.z-plane.z)*sc-2,4,4);});
+  mctx.fillStyle='#ff3b30'; targets.forEach(t=>{if(t.alive){mctx.beginPath();mctx.arc(c+(t.x-plane.x)*sc,c+(t.z-plane.z)*sc,3,0,Math.PI*2);mctx.fill();}});
+  mctx.fillStyle='#22e56b'; mctx.beginPath(); mctx.moveTo(c,c-5); mctx.lineTo(c-3.5,c+4); mctx.lineTo(c+3.5,c+4); mctx.closePath(); mctx.fill();
+}
+
+const clock=new THREE.Clock(); let simT=0, mapTick=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.045); simT+=dt;
+  clouds.forEach(c=>{c.position.x+=dt*6;if(c.position.x>1600)c.position.x=-1600;});
+  targets.forEach(t=>{if(t.alive&&t.drone){t.mesh.position.x=t.x+Math.sin(simT*0.7+t.phase)*48;t.mesh.position.y=t.y+Math.cos(simT*1.1+t.phase)*10;t.xCur=t.mesh.position.x;t.yCur=t.mesh.position.y;t.mesh.rotation.y+=dt*2;}else{t.xCur=t.x;t.yCur=t.y;}});
+  if(!started){
+    const a=simT*0.18; camera.position.set(Math.cos(a)*260, 110, Math.sin(a)*260-80); camera.lookAt(0,15,-40);
+    renderer.render(scene,camera); return;
+  }
+  if(fireCd>0)fireCd-=dt; if(landCooldown>0)landCooldown-=dt;
+
+  const pitchIn = ((keys.s||keys.arrowdown)?1:0)-((keys.w||keys.arrowup)?1:0) + joyY;
+  const rollIn = ((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0) + joyX;
+  const boost = keys.shift || mBoost;
+  const brake = keys.control || mBrake;
+  plane.spd = THREE.MathUtils.lerp(plane.spd, boost ? 215 : brake ? 48 : 118, dt * 1.4);
+  plane.pitch = THREE.MathUtils.clamp(plane.pitch + pitchIn * 1.25 * dt, -0.78, 0.78);
+  plane.roll = THREE.MathUtils.lerp(plane.roll, -rollIn * 0.85, dt * 4.2);
+  plane.yaw += rollIn * -1.15 * dt;
+
+  const fwd = new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(plane.pitch, plane.yaw, 0, 'YXZ')).normalize();
+  plane.x += fwd.x * plane.spd * dt;
+  plane.y += fwd.y * plane.spd * dt;
+  plane.z += fwd.z * plane.spd * dt;
+  plane.y = Math.min(340, plane.y);
+
+  // Runway soft landing check vs water bounce
+  let onRunway = false;
+  for (const r of runways) {
+    if (Math.abs(plane.x - r.x) < r.hw && Math.abs(plane.z - r.z) < r.hd && plane.y < r.y + 4.5) {
+      onRunway = true; plane.y = r.y + 2.2; plane.pitch = Math.max(0, plane.pitch);
+      if (landCooldown <= 0 && plane.spd < 95) { score += 500; landCooldown = 6; toast('🛬 SMOOTH RUNWAY TOUCHDOWN +500!'); }
+    }
+  }
+  if (!onRunway && plane.y < 6) {
+    plane.y = 14; plane.pitch = 0.25; plane.spd = Math.max(95, plane.spd); toast('PULL UP!');
+  }
+
+  jet.position.set(plane.x, plane.y, plane.z);
+  jet.rotation.order = 'YXZ'; jet.rotation.set(plane.pitch, plane.yaw, plane.roll);
+  afterburner.scale.set(1, boost ? 1.8 + Math.random()*0.4 : 0.8, 1);
+  flameMat.opacity = boost ? 0.92 : 0.45;
+
+  // Target lock reticle check
+  let hasLock = false;
+  for (const t of targets) {
+    if (!t.alive) continue;
+    const to = new THREE.Vector3(t.xCur-plane.x, t.yCur-plane.y, t.z-plane.z);
+    if (to.length() < 750 && to.normalize().dot(fwd) > 0.78) { hasLock = true; break; }
+  }
+  document.getElementById('reticle').classList.toggle('lock', hasLock);
+
+  // Stunt Rings
+  for (const r of rings) {
+    r.mesh.rotation.z += dt * 0.8;
+    if (!r.taken && Math.hypot(plane.x-r.x, plane.y-r.y, plane.z-r.z) < 23) {
+      r.taken = true; r.mesh.visible = false; ringsGot++; score += 300;
+      playTone(580, 1080, 0.2, 0.14, 'triangle'); toast('✦ STUNT RING +300!');
+    }
+  }
+  // Homing Missiles
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i]; m.life -= dt;
+    if (m.tgt && m.tgt.alive) {
+      const want = new THREE.Vector3(m.tgt.xCur-m.mesh.position.x, m.tgt.yCur-m.mesh.position.y, m.tgt.z-m.mesh.position.z).normalize();
+      m.dir.lerp(want, dt * 4.8).normalize();
+    }
+    m.mesh.position.addScaledVector(m.dir, m.spd * dt);
+    m.mesh.lookAt(m.mesh.position.clone().add(m.dir));
+    let hit = false;
+    for (const t of targets) {
+      if (t.alive && Math.hypot(m.mesh.position.x-t.xCur, m.mesh.position.y-t.yCur, m.mesh.position.z-t.z) < 16) {
+        t.alive = false; t.mesh.visible = false; explode(t.xCur, t.yCur, t.z);
+        score += 400; hit = true; playTone(160, 40, 0.35, 0.22, 'sawtooth');
+        toast('💥 TARGET DESTROYED +400!'); break;
+      }
+    }
+    if (hit || m.life <= 0) { scene.remove(m.mesh); missiles.splice(i, 1); }
+  }
+  booms.forEach(b=>{if(b.life>0){b.life-=dt;b.mesh.scale.multiplyScalar(1+dt*2.8);b.mesh.material.opacity=Math.max(0,b.life/0.55);if(b.life<=0)b.mesh.visible=false;}});
+
+  // Chase camera
+  const back = new THREE.Vector3(0, 6.2, 26).applyEuler(new THREE.Euler(plane.pitch * 0.6, plane.yaw, 0, 'YXZ'));
+  camera.position.lerp(new THREE.Vector3(plane.x, plane.y, plane.z).add(back), 1 - Math.pow(0.001, dt));
+  camera.lookAt(plane.x + fwd.x * 40, plane.y + fwd.y * 40, plane.z + fwd.z * 40);
+  sky.position.copy(camera.position);
+
+  if (sfxOn && jetOsc && jetGain && audioCtx && audioCtx.state === 'running') {
+    jetOsc.frequency.setTargetAtTime(55 + plane.spd * 0.42, audioCtx.currentTime, 0.06);
+    jetGain.gain.setTargetAtTime(0.025 + (boost ? 0.035 : 0.01), audioCtx.currentTime, 0.08);
+  }
+
+  document.getElementById('tgtVal').textContent = targets.filter(t => t.alive).length;
+  document.getElementById('ringVal').textContent = `${ringsGot}/12`;
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('spdVal').textContent = Math.round(plane.spd * 2.1);
+  document.getElementById('altVal').textContent = Math.round(plane.y);
+  const deg = (((-plane.yaw) * 180 / Math.PI) % 360 + 360) % 360;
+  document.getElementById('hdgVal').textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+  if ((mapTick++ % 3) === 0) drawMap();
+  renderer.render(scene, camera);
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+loadingEl.style.opacity='0'; setTimeout(()=>loadingEl.style.display='none',300);
+animate();
+})();
+</script>
+</body>
+</html>

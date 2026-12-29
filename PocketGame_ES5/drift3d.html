@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#e63946">
+<title>APEX DRIFT 3D – Stunt Arena</title>
+<style>
+:root{--gold:#ffc400;--red:#ff3b30;--cyan:#00e5ff;--green:#22e56b;--line:rgba(255,255,255,.24)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#68a8de;font-family:'Segoe UI',Inter,Roboto,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+
+#topLeft{position:absolute;left:12px;top:12px;display:flex;gap:5px;pointer-events:auto}
+.qBtn{border:1px solid var(--line);background:rgba(12,16,22,.84);color:#fff;padding:6px 10px;font-size:10.5px;font-weight:900;letter-spacing:.7px;cursor:pointer;transform:skewX(-10deg);text-decoration:none}
+.qBtn:hover{border-color:var(--gold);color:var(--gold)}
+
+#topRight{position:absolute;right:12px;top:12px;display:flex;gap:5px}
+.chip{background:rgba(12,16,22,.86);border:1.5px solid rgba(255,255,255,.22);padding:5px 13px;transform:skewX(-12deg);display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.chip small,.chip span{display:inline-block;transform:skewX(12deg)}
+.chip small{font-size:9px;color:#cbd5e1;font-weight:800;letter-spacing:1px}
+.chip span{font-size:18px;font-weight:900;line-height:1}
+#scoreChip{border-left:4px solid var(--gold)}#scoreVal{color:var(--gold)}
+#timeChip{border-left:4px solid var(--cyan)}#timeVal{color:var(--cyan)}
+
+/* Live Drift Combo Counter */
+#driftBox{position:absolute;left:50%;top:13%;transform:translateX(-50%) skewX(-10deg);text-align:center;opacity:0;transition:opacity .15s}
+#driftBox.show{opacity:1}
+#driftPts{font-size:36px;font-weight:900;font-style:italic;color:var(--gold);text-shadow:0 4px 14px rgba(0,0,0,.75);line-height:1}
+#driftRow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:3px}
+#driftMult{background:var(--red);color:#fff;padding:2px 9px;font-size:14px;font-weight:900;border-radius:4px}
+#driftTag{font-size:12px;font-weight:900;letter-spacing:1.4px;text-shadow:0 2px 6px #000}
+#comboTrack{width:170px;height:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.4);margin:5px auto 0;overflow:hidden}
+#comboFill{height:100%;width:100%;background:linear-gradient(90deg,#ff3b30,#ffc400)}
+
+#toast{position:absolute;left:50%;top:29%;transform:translateX(-50%) skewX(-10deg);padding:6px 18px;font-size:13px;font-weight:900;letter-spacing:1.2px;opacity:0;transition:opacity .2s;white-space:nowrap;border-left:3px solid var(--cyan);border-right:3px solid var(--cyan);background:rgba(12,16,22,.9)}
+
+/* Speedo + NOS bottom right */
+#dash{position:absolute;right:14px;bottom:14px;text-align:right;background:rgba(12,16,22,.84);border:1.5px solid var(--line);padding:8px 14px;transform:skewX(-10deg);min-width:128px}
+#spdRow{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;transform:skewX(10deg)}
+#spdVal{font-size:32px;font-weight:900;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
+#spdRow small{font-size:10px;color:#cbd5e1;font-weight:800}
+#nosTrack{height:7px;background:rgba(255,255,255,.15);margin-top:5px;overflow:hidden}
+#nosFill{height:100%;width:100%;background:linear-gradient(90deg,#0284c7,#00e5ff)}
+
+#help{position:absolute;left:14px;bottom:14px;font-size:10.5px;color:rgba(255,255,255,.92);text-shadow:0 1px 4px #000;line-height:1.5}
+#help b{color:var(--gold)}
+
+/* Mobile Controls */
+#mobile{position:absolute;inset:0;display:none;pointer-events:none}
+.mGrpL{position:absolute;left:12px;bottom:16px;display:flex;gap:8px;pointer-events:auto}
+.mGrpR{position:absolute;right:12px;bottom:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;pointer-events:auto}
+.mBtn{width:64px;height:62px;border-radius:14px;border:2px solid rgba(255,255,255,.45);background:rgba(12,18,24,.78);color:#fff;font-weight:900;font-size:12px;touch-action:none}
+.mBtn:active{background:rgba(255,196,0,.9);color:#111}
+#mGas{background:rgba(22,163,74,.88)}#mDrift{background:rgba(220,38,38,.88)}#mNos{background:rgba(2,132,199,.88)}
+
+/* Start / End */
+#startOverlay{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:space-between;padding:34px 40px;background:linear-gradient(90deg,rgba(12,16,22,.84) 0%,rgba(12,16,22,.16) 58%,rgba(12,16,22,.5) 100%);z-index:25}
+#lobbyLeft{max-width:440px}
+#lobbyTag{display:inline-block;background:var(--red);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:2px;padding:4px 12px;transform:skewX(-12deg);margin-bottom:10px}
+#lobbyLeft h1{margin:0;font-size:56px;line-height:.94;font-weight:900;font-style:italic;text-shadow:0 6px 24px #000}
+#lobbyLeft h1 span{color:var(--gold)}
+#lobbyLeft p{margin:12px 0 0;font-size:13px;color:#e5e7eb;line-height:1.5;text-shadow:0 2px 8px #000}
+#lobbyRight{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.bestTag{background:rgba(12,16,22,.86);border:1px solid var(--line);padding:6px 14px;font-size:11px;font-weight:900;transform:skewX(-10deg)}
+.bestTag b{color:var(--gold)}
+.btnRow{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.primaryBtn{background:linear-gradient(135deg,#ffc400,#d97706);color:#111;border:2px solid #fff3b0;padding:14px 36px;font-size:19px;font-weight:900;font-style:italic;letter-spacing:2px;cursor:pointer;transform:skewX(-10deg);box-shadow:0 10px 28px rgba(255,160,0,.4)}
+.altBtn{background:rgba(12,18,24,.9);color:#fff;border:2px solid var(--cyan);padding:14px 26px;font-size:17px;font-weight:900;font-style:italic;letter-spacing:1.6px;cursor:pointer;transform:skewX(-10deg)}
+
+#endOverlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,12,18,.84);z-index:30;padding:20px;text-align:center}
+#endOverlay.show{display:grid}
+.endCard{width:100%;max-width:460px;padding:28px;background:rgba(16,20,28,.96);border-top:4px solid var(--gold);border-bottom:4px solid var(--gold)}
+.endCard h1{margin:0;font-size:44px;font-style:italic;letter-spacing:3px;color:var(--gold)}
+.endStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 22px}
+.esItem{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);padding:12px 6px;transform:skewX(-8deg)}
+.esItem b{display:block;font-size:24px;color:var(--gold);transform:skewX(8deg)}
+.esItem span{font-size:9px;color:#cbd5e1;letter-spacing:1.2px;font-weight:900;transform:skewX(8deg);display:block}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#1e293b;color:#fff;z-index:40;transition:opacity .3s}
+#loading strong{font-size:32px;font-style:italic;letter-spacing:4px;color:var(--gold)}
+
+@media (pointer:coarse),(max-width:900px){
+  #help{display:none}#mobile{display:block}
+  #dash{top:56px;bottom:auto;right:12px;min-width:102px;padding:5px 10px}#spdVal{font-size:22px}
+  #startOverlay{flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px}
+  #lobbyLeft h1{font-size:38px}#lobbyRight{align-items:flex-start;margin-top:12px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><div><strong>APEX DRIFT 3D</strong><div>Loading stunt dockyard…</div></div></div>
+
+<div id="hud">
+  <div id="topLeft">
+    <button class="qBtn" id="sfxBtn">SFX: ON</button>
+    <button class="qBtn" id="rstBtn">RESET (R)</button>
+    <a class="qBtn" href="index.html">← HUB</a>
+  </div>
+  <div id="topRight">
+    <div class="chip" id="scoreChip"><small>SCORE</small><span id="scoreVal">0</span></div>
+    <div class="chip" id="timeChip"><small>TIME</small><span id="timeVal">90</span></div>
+  </div>
+  <div id="driftBox">
+    <div id="driftPts">+0</div>
+    <div id="driftRow"><span id="driftMult">×1</span><span id="driftTag">DRIFT</span></div>
+    <div id="comboTrack"><div id="comboFill"></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="dash">
+    <div id="spdRow"><span id="spdVal">0</span><small>KM/H</small></div>
+    <div id="nosTrack"><div id="nosFill"></div></div>
+  </div>
+  <div id="help"><b>WASD / Arrows</b> Drive · <b>Space</b> Handbrake Drift · <b>Shift</b> Nitro Boost · <b>R</b> Reset</div>
+  <div id="mobile">
+    <div class="mGrpL"><button class="mBtn" id="mL">◀</button><button class="mBtn" id="mR">▶</button></div>
+    <div class="mGrpR">
+      <button class="mBtn" id="mNos">NOS</button><button class="mBtn" id="mDrift">DRIFT</button>
+      <button class="mBtn" id="mBrk">BRK</button><button class="mBtn" id="mGas">GAS</button>
+    </div>
+  </div>
+</div>
+
+<div id="startOverlay">
+  <div id="lobbyLeft">
+    <div id="lobbyTag">STUNT PARK • PORT ARENA</div>
+    <h1>APEX <span>DRIFT</span></h1>
+    <p>Shred a sunlit dockyard stunt park packed with drift hairpins, launch ramps, turbo pads, and a full 360° vertical loop! Chain slides to build ×5 combos and bank huge scores before time runs out.</p>
+  </div>
+  <div id="lobbyRight">
+    <div class="bestTag">BEST DRIFT RUN: <b id="bestScore">0</b></div>
+    <div class="btnRow">
+      <button class="primaryBtn" id="playBtn">PLAY 90s</button>
+      <button class="altBtn" id="freeBtn">FREE ROAM</button>
+    </div>
+  </div>
+</div>
+
+<div id="endOverlay">
+  <div class="endCard">
+    <h1>TIME UP!</h1>
+    <div class="endStats">
+      <div class="esItem"><b id="endScore">0</b><span>TOTAL SCORE</span></div>
+      <div class="esItem"><b id="endCombo">0</b><span>BEST COMBO</span></div>
+      <div class="esItem"><b id="endLoops">0</b><span>LOOPS / AIR</span></div>
+    </div>
+    <button class="primaryBtn" id="replayBtn">DRIVE AGAIN</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const loadingEl = document.getElementById('loading');
+if (!window.THREE) { loadingEl.innerHTML = '<div><strong>3D ENGINE NOT LOADED</strong></div>'; return; }
+addEventListener('error', ev => { loadingEl.style.display='grid'; loadingEl.style.opacity='1'; loadingEl.innerHTML='<div><strong>ERROR</strong><div>'+ev.message+'</div></div>'; });
+
+const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.4 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+document.getElementById('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9acaf0);
+scene.fog = new THREE.FogExp2(0xc4dcf0, 0.0028);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 480);
+
+scene.add(new THREE.HemisphereLight(0xf6faff, 0x7c8288, 1.32));
+const sun = new THREE.DirectionalLight(0xfff6e0, 2.25);
+sun.position.set(120, 150, 80); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -130; sun.shadow.camera.right = 130;
+sun.shadow.camera.top = 130; sun.shadow.camera.bottom = -130;
+scene.add(sun);
+
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(420, 24, 14),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=clamp(d.y,0.0,1.0); gl_FragColor=vec4(mix(vec3(0.86,0.93,0.98),vec3(0.18,0.52,0.88),smoothstep(0.0,0.75,h)),1.0); }`
+  })
+));
+
+// Procedural Tarmac Texture with painted lane lines
+function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function makeTex(c,rx=1,ry=1){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;return t;}
+const tc=makeCanvas(256,256), tg=tc.getContext('2d');
+tg.fillStyle='#5c636a'; tg.fillRect(0,0,256,256);
+for(let i=0;i<9000;i++){const v=82+Math.floor(Math.random()*38);tg.fillStyle=`rgb(${v},${v+2},${v+5})`;tg.fillRect(Math.random()*256,Math.random()*256,2,2);}
+tg.strokeStyle='rgba(255,212,64,0.35)'; tg.lineWidth=3; tg.strokeRect(4,4,248,248);
+const tarmacTex = makeTex(tc, 22, 22);
+
+const ARENA = 105;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(ARENA*2+20, ARENA*2+20), new THREE.MeshStandardMaterial({ map: tarmacTex, roughness: 0.88 }));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+const M = {
+  wall: new THREE.MeshStandardMaterial({ color: 0xb2bac2, roughness: 0.86 }),
+  contR: new THREE.MeshStandardMaterial({ color: 0xd6453a, roughness: 0.58 }),
+  contB: new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.58 }),
+  contY: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.58 }),
+  ramp: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5, metalness: 0.2 }),
+  loop: new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.35, side: THREE.DoubleSide }),
+  loopTrim: new THREE.MeshBasicMaterial({ color: 0xffc400 }),
+  boost: new THREE.MeshBasicMaterial({ color: 0x00f5ff }),
+  paint: new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.28, metalness: 0.55 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.7 }),
+  tire: new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.9 }),
+  rim: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.25, metalness: 0.85 }),
+};
+
+// Painted circular drift ring around center pillar!
+const ringLine = new THREE.Mesh(new THREE.RingGeometry(18, 19.2, 40), new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide }));
+ringLine.rotation.x = -Math.PI/2; ringLine.position.y = 0.04; scene.add(ringLine);
+
+// Solid Walls & Containers
+const walls = [];
+function addWall(w, h, d, x, z, mat = M.wall) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, h*0.5, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  walls.push({ x, z, hw: w*0.5, hd: d*0.5, h });
+}
+addWall(ARENA*2+4, 6, 3, 0, -ARENA); addWall(ARENA*2+4, 6, 3, 0, ARENA);
+addWall(3, 6, ARENA*2+4, -ARENA, 0); addWall(3, 6, ARENA*2+4, ARENA, 0);
+// Dockyard shipping container obstacles (fun drift clipping points!)
+[
+  [-52, -46, 18, 5, 6, M.contR], [52, -46, 18, 5, 6, M.contB],
+  [-52, 46, 18, 5, 6, M.contY], [52, 46, 18, 5, 6, M.contR],
+  [-74, 0, 6, 5, 22, M.contB], [74, 0, 6, 5, 22, M.contY],
+  [0, 0, 10, 6, 10, M.contY],
+].forEach(([x,z,w,h,d,mat]) => addWall(w,h,d,x,z,mat));
+
+// Launch Ramps (4 around the arena)
+const ramps = [];
+function addRamp(x, z, rotY, w = 10, len = 14, h = 4.2) {
+  const geo = new THREE.BoxGeometry(w, 0.5, len);
+  const m = new THREE.Mesh(geo, M.ramp);
+  const ang = Math.atan2(h, len);
+  m.position.set(x, h * 0.48, z);
+  m.rotation.order = 'YXZ'; m.rotation.y = rotY; m.rotation.x = -ang;
+  m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  ramps.push({ x, z, rotY, w, len, h });
+}
+addRamp(-36, 0, Math.PI/2); addRamp(36, 0, -Math.PI/2);
+addRamp(0, 56, Math.PI); addRamp(22, -32, 0);
+
+// Boost Pads
+const boostPads = [];
+function addBoostPad(x, z, rotY = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 11), M.boost);
+  m.rotation.x = -Math.PI/2; m.rotation.z = rotY; m.position.set(x, 0.06, z); scene.add(m);
+  boostPads.push({ x, z, r: 5.5 });
+}
+addBoostPad(-28, -68, 0); addBoostPad(30, 70, 0); addBoostPad(-5.5, -52, 0); // leads straight into loop!
+
+// Giant Vertical 360° Stunt Loop!
+const LOOP_X = 0, LOOP_Z = -78, LOOP_R = 16;
+const loopGrp = new THREE.Group(); loopGrp.position.set(LOOP_X, LOOP_R, LOOP_Z); scene.add(loopGrp);
+const segs = 40;
+for (let i = 0; i < segs; i++) {
+  const a0 = (i / segs) * Math.PI * 2;
+  const a = a0 + (Math.PI * 2 / segs) * 0.5;
+  const segLen = (Math.PI * 2 * LOOP_R) / segs + 0.35;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(11, 0.6, segLen), M.loop);
+  const lateralOffset = (i / segs - 0.5) * 11.5; // slight corkscrew so exit clears entrance cleanly!
+  deck.position.set(lateralOffset, -Math.cos(a) * LOOP_R, -Math.sin(a) * LOOP_R);
+  deck.rotation.x = a;
+  loopGrp.add(deck);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, segLen), M.loopTrim);
+  rail.position.set(lateralOffset + 5.3, -Math.cos(a) * (LOOP_R - 0.5), -Math.sin(a) * (LOOP_R - 0.5));
+  rail.rotation.x = a; loopGrp.add(rail);
+}
+
+// Detailed Sports Drift Car Builder (+Z forward!)
+function buildCarMesh(bodyHex) {
+  const grp = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.28, metalness: 0.55 });
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.68, 4.6), bodyMat);
+  ch.position.y = 0.68; ch.castShadow = true; grp.add(ch);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.56, 2.15), M.glass);
+  cab.position.set(0, 1.24, -0.2); cab.castShadow = true; grp.add(cab);
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.52), M.tire);
+  sp.position.set(0, 1.38, -2.05); grp.add(sp);
+  for (const sx of [-0.75, 0.75]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.25), M.tire); st.position.set(sx, 1.15, -2.05); grp.add(st); }
+  const tMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+  for (const sx of [-0.68, 0.68]) {
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.08), tMat); tl.position.set(sx, 0.72, -2.31); grp.add(tl);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: 0xfff8dc })); hl.position.set(sx, 0.72, 2.31); grp.add(hl);
+  }
+  const whls = [];
+  [[-1.08, 1.42], [1.08, 1.42], [-1.08, -1.42], [1.08, -1.42]].forEach(([wx, wz]) => {
+    const wg = new THREE.Group(); wg.position.set(wx, 0.42, wz);
+    const ty = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14), M.tire); ty.rotation.z = Math.PI/2; ty.castShadow = true; wg.add(ty);
+    const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10), M.rim); rm.rotation.z = Math.PI/2; wg.add(rm);
+    grp.add(wg); whls.push(wg);
+  });
+  scene.add(grp);
+  return { grp, whls, tMat };
+}
+const playerMesh = buildCarMesh(0xe63946);
+const carGrp = playerMesh.grp, wheels = playerMesh.whls, tailMat = playerMesh.tMat;
+
+// 5 Autonomous Drifting & Stunt NPC Cars!
+const npcColors = [0x00d4ff, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316];
+const npcs = npcColors.map((col, i) => {
+  const m = buildCarMesh(col);
+  const startA = (i / 5) * Math.PI * 2;
+  const startR = 26 + (i % 2) * 14;
+  return {
+    ...m, idx: i,
+    x: Math.cos(startA) * startR, y: 0, z: Math.sin(startA) * startR,
+    vx: 0, vy: 0, vz: 0, h: startA + Math.PI * 0.5, pitch: 0,
+    grounded: true, onLoop: false, loopT: 0,
+    mode: i === 0 ? 'loop' : (i % 2 === 1 ? 'ramp' : 'drift'),
+    modeT: 6 + i * 2.5,
+    orbitR: 22 + (i % 3) * 11, orbitDir: i % 2 === 0 ? 1 : -1,
+    rampIdx: i % ramps.length,
+    lastRL: null, lastRR: null
+  };
+});
+
+// Tire Smoke & Skidmark Pools (sized for 6 active drifting cars!)
+const smoke = [];
+for (let i = 0; i < 128; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0 }));
+  m.visible = false; scene.add(m); smoke.push({ mesh: m, life: 0, vx: 0, vy: 0, vz: 0 });
+}
+let smIdx = 0;
+function spawnSmoke(x, y, z) {
+  const p = smoke[smIdx++ % smoke.length];
+  p.mesh.position.set(x, y, z); p.mesh.scale.setScalar(0.6); p.mesh.visible = true;
+  p.mesh.material.opacity = 0.52; p.vx = (Math.random()-0.5)*1.5; p.vy = 1.2+Math.random()*1.2; p.vz = (Math.random()-0.5)*1.5; p.life = 0.65;
+}
+const skidGeo = new THREE.PlaneGeometry(0.32, 1.2), skidMat = new THREE.MeshBasicMaterial({ color: 0x151515, transparent: true, opacity: 0.45, depthWrite: false });
+const skids = []; for (let i = 0; i < 260; i++) { const s = new THREE.Mesh(skidGeo, skidMat); s.rotation.x = -Math.PI/2; s.visible = false; scene.add(s); skids.push(s); }
+let skIdx = 0, lastRearL = null, lastRearR = null;
+function stampSkid(p, prev) {
+  if (!prev) return;
+  const dx = p.x - prev.x, dz = p.z - prev.z, len = Math.hypot(dx, dz);
+  if (len < 0.25 || len > 5) return;
+  const s = skids[skIdx++ % skids.length];
+  s.position.set((p.x + prev.x)*0.5, 0.05, (p.z + prev.z)*0.5);
+  s.scale.y = len / 1.2;
+  s.rotation.z = Math.atan2(dx, dz);
+  s.visible = true;
+}
+
+// Audio
+let audioCtx = null, sfxOn = true;
+function initAudio() { if (!audioCtx) try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+function tone(f1, f2, d = 0.14, v = 0.12, t = 'triangle') {
+  if (!sfxOn || !audioCtx || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = t; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(f2, now + d);
+  g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.001, now + d);
+  o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + d + 0.02);
+}
+
+// State
+const car = { x: 0, y: 0, z: 26, vx: 0, vy: 0, vz: 0, h: Math.PI, pitch: 0, nos: 100, grounded: true, onLoop: false, loopT: 0 };
+let started = false, freeRoam = false, gameOver = false, timeLeft = 90;
+let totalScore = 0, bankPts = 0, mult = 1, comboT = 0, bestCombo = 0, stunts = 0, driftTime = 0, airT = 0;
+let bestScore = Number(localStorage.getItem('ad_best') || 0);
+document.getElementById('bestScore').textContent = bestScore;
+const toastEl = document.getElementById('toast'); let toastTimer;
+function toast(t) { toastEl.textContent = t; toastEl.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.opacity = 0, 1500); }
+
+function resetCar() {
+  car.x = 0; car.y = 0; car.z = 26; car.vx = 0; car.vy = 0; car.vz = 0;
+  car.h = Math.PI; car.pitch = 0; car.grounded = true; car.onLoop = false; car.loopT = 0;
+  lastRearL = lastRearR = null;
+}
+function startGame(isFree) {
+  initAudio(); freeRoam = isFree; gameOver = false; started = true;
+  timeLeft = 90; totalScore = 0; bankPts = 0; mult = 1; comboT = 0; bestCombo = 0; stunts = 0; driftTime = 0; airT = 0;
+  car.nos = 100; resetCar();
+  document.getElementById('startOverlay').style.display = 'none';
+  document.getElementById('endOverlay').classList.remove('show');
+  document.getElementById('timeChip').style.display = isFree ? 'none' : 'flex';
+  toast(isFree ? 'FREE ROAM — HIT THE 360° LOOP!' : '90s DRIFT ATTACK — CHAIN COMBOS!');
+}
+function bankDrift(silent = false) {
+  if (bankPts <= 0) return;
+  const gained = Math.round(bankPts * mult);
+  totalScore += gained;
+  if (gained > bestCombo) bestCombo = gained;
+  if (!silent && gained >= 250) { toast(`BANKED +${gained}!`); tone(520, 880, 0.14, 0.1); }
+  bankPts = 0; mult = 1; comboT = 0; driftTime = 0;
+}
+
+// Inputs
+const keys = {}, mInp = { l:0, r:0, g:0, b:0, d:0, n:0 };
+addEventListener('keydown', e => {
+  const k = e.key === ' ' ? 'Space' : e.key.toLowerCase();
+  keys[k] = true;
+  if (['Space','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+  if (k === 'r' && started && !gameOver) resetCar();
+  if (k === 'm') { sfxOn = !sfxOn; document.getElementById('sfxBtn').textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; }
+});
+addEventListener('keyup', e => keys[e.key === ' ' ? 'Space' : e.key.toLowerCase()] = false);
+function bindBtn(id, prop) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); mInp[prop] = 1; }, { passive: false });
+  ['touchend','touchcancel'].forEach(ev => el.addEventListener(ev, () => mInp[prop] = 0));
+}
+bindBtn('mL','l'); bindBtn('mR','r'); bindBtn('mGas','g'); bindBtn('mBrk','b'); bindBtn('mDrift','d'); bindBtn('mNos','n');
+document.getElementById('sfxBtn').addEventListener('click', () => { sfxOn = !sfxOn; document.getElementById('sfxBtn').textContent = sfxOn ? 'SFX: ON' : 'SFX: OFF'; });
+document.getElementById('rstBtn').addEventListener('click', () => { if (started) resetCar(); });
+document.getElementById('playBtn').addEventListener('click', () => startGame(false));
+document.getElementById('freeBtn').addEventListener('click', () => startGame(true));
+document.getElementById('replayBtn').addEventListener('click', () => startGame(freeRoam));
+
+function updateNPCs(dt) {
+  for (let i = 0; i < npcs.length; i++) {
+    const n = npcs[i];
+    if (n.onLoop) {
+      n.loopT += dt * 0.85;
+      const a = n.loopT * Math.PI * 2;
+      n.x = LOOP_X + (n.loopT - 0.5) * 11.5;
+      n.y = LOOP_R - Math.cos(a) * (LOOP_R - 0.7);
+      n.z = LOOP_Z - Math.sin(a) * (LOOP_R - 0.7);
+      n.grp.position.set(n.x, n.y, n.z);
+      n.grp.rotation.order = 'YXZ';
+      n.grp.rotation.set(a, Math.PI, 0);
+      n.whls.forEach(w => w.children[0].rotation.x += 40 * dt * 0.25);
+      if (n.loopT >= 1.0) {
+        n.onLoop = false; n.y = 0; n.h = Math.PI; n.vx = 0; n.vz = -34; n.pitch = 0;
+        n.mode = 'drift'; n.modeT = 9 + Math.random() * 5;
+      }
+      continue;
+    }
+
+    n.modeT -= dt;
+    if (n.modeT <= 0) {
+      const r = Math.random();
+      if (r < 0.24 && !npcs.some(o => o.onLoop || o.mode === 'loop')) { n.mode = 'loop'; n.modeT = 14; }
+      else if (r < 0.62) { n.mode = 'ramp'; n.rampIdx = Math.floor(Math.random() * ramps.length); n.modeT = 10; }
+      else { n.mode = 'drift'; n.orbitR = 20 + Math.random() * 20; n.orbitDir = Math.random() < 0.5 ? 1 : -1; n.modeT = 10 + Math.random() * 6; }
+    }
+
+    // Choose desired target point & drift style
+    let tx = 0, tz = 0, wantDrift = false, targetSpd = 28;
+    if (n.mode === 'drift') {
+      const ang = Math.atan2(n.z, n.x) + n.orbitDir * 0.75;
+      tx = Math.cos(ang) * n.orbitR; tz = Math.sin(ang) * n.orbitR;
+      wantDrift = true; targetSpd = 25;
+    } else if (n.mode === 'ramp') {
+      const rp = ramps[n.rampIdx];
+      const rfX = Math.sin(rp.rotY), rfZ = Math.cos(rp.rotY);
+      const distToRamp = Math.hypot(n.x - rp.x, n.z - rp.z);
+      if (distToRamp > 18) { tx = rp.x - rfX * 16; tz = rp.z - rfZ * 16; targetSpd = 30; }
+      else { tx = rp.x + rfX * 18; tz = rp.z + rfZ * 18; targetSpd = 36; }
+    } else {
+      // Approach 360° loop entrance straight from boost pad!
+      if (n.z > -48) { tx = LOOP_X - 5.5; tz = -48; targetSpd = 32; }
+      else { tx = LOOP_X - 5.5; tz = LOOP_Z; targetSpd = 40; }
+    }
+
+    const desiredH = Math.atan2(tx - n.x, tz - n.z);
+    let dh = ((desiredH - n.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    const steer = Math.max(-1, Math.min(1, dh * 2.2));
+    n.h += steer * (wantDrift ? 3.1 : 2.5) * dt;
+
+    const fx = Math.sin(n.h), fz = Math.cos(n.h), rx = Math.cos(n.h), rz = -Math.sin(n.h);
+    if (n.grounded) {
+      const fwdV = n.vx * fx + n.vz * fz;
+      const latV = n.vx * rx + n.vz * rz;
+      const newFwd = THREE.MathUtils.lerp(fwdV, targetSpd, Math.min(1, dt * 1.9));
+      const newLat = latV * Math.max(0, 1 - (wantDrift ? 1.55 : 5.6) * dt);
+      n.vx = fx * newFwd + rx * newLat;
+      n.vz = fz * newFwd + rz * newLat;
+      if (wantDrift) { n.vx += rx * n.orbitDir * 4.2 * dt; n.vz += rz * n.orbitDir * 4.2 * dt; }
+    }
+    n.x += n.vx * dt; n.z += n.vz * dt;
+
+    // Trigger 360° stunt loop!
+    if (n.mode === 'loop' && Math.abs(n.x - (LOOP_X - 5.2)) < 6.0 && Math.abs(n.z - (LOOP_Z + 2)) < 6.0 && n.vz < -14 && n.y < 2.2) {
+      n.onLoop = true; n.loopT = 0; continue;
+    }
+
+    // Ramp jump physics
+    let onRamp = false;
+    const spd = Math.hypot(n.vx, n.vz);
+    for (const r of ramps) {
+      const dx = n.x - r.x, dz = n.z - r.z, c = Math.cos(-r.rotY), s = Math.sin(-r.rotY);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < r.w * 0.5 && Math.abs(lz) < r.len * 0.5 && n.y < r.h + 1.5) {
+        const rampY = ((lz + r.len * 0.5) / r.len) * r.h;
+        if (n.y <= rampY + 0.5) {
+          n.y = rampY; n.vy = Math.max(n.vy, spd * (r.h / r.len) * 1.15);
+          n.pitch = -Math.atan2(r.h, r.len); onRamp = true; n.grounded = true;
+        }
+      }
+    }
+    if (!onRamp) {
+      n.vy -= 26 * dt; n.y += n.vy * dt;
+      if (n.y <= 0) { n.y = 0; n.vy = 0; n.grounded = true; n.pitch = THREE.MathUtils.lerp(n.pitch, 0, dt * 10); }
+      else { n.grounded = false; n.pitch = THREE.MathUtils.lerp(n.pitch, -n.vy * 0.025, dt * 6); }
+    }
+
+    // Solid walls bounce
+    for (const w of walls) {
+      if (n.y > w.h) continue;
+      const cx = Math.max(w.x - w.hw, Math.min(n.x, w.x + w.hw)), cz = Math.max(w.z - w.hd, Math.min(n.z, w.z + w.hd));
+      const dx = n.x - cx, dz = n.z - cz, d = Math.hypot(dx, dz);
+      if (d < 2.1 && d > 1e-4) {
+        const nx = dx / d, nz = dz / d;
+        n.x += nx * (2.1 - d); n.z += nz * (2.1 - d);
+        const vn = n.vx * nx + n.vz * nz;
+        if (vn < 0) { n.vx -= 1.5 * vn * nx; n.vz -= 1.5 * vn * nz; }
+      }
+    }
+    // NPC-to-NPC separation
+    for (let j = i + 1; j < npcs.length; j++) {
+      const o = npcs[j]; if (o.onLoop || Math.abs(n.y - o.y) > 2.5) continue;
+      const dx = n.x - o.x, dz = n.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 3.5 && d > 1e-4) { const push = (3.5 - d) * 0.5; n.x += (dx/d)*push; n.z += (dz/d)*push; o.x -= (dx/d)*push; o.z -= (dz/d)*push; }
+    }
+
+    // NPC Tire Smoke & Skidmarks when drifting!
+    const latV = n.vx * rx + n.vz * rz, fwdV = n.vx * fx + n.vz * fz;
+    const slipDeg = Math.abs(Math.atan2(latV, Math.abs(fwdV) + 1)) * 57.3;
+    const drifting = n.grounded && spd > 10 && slipDeg > 13;
+    if (drifting) {
+      const rl = { x: n.x - fx * 1.5 - rx * 0.98, z: n.z - fz * 1.5 - rz * 0.98 };
+      const rr = { x: n.x - fx * 1.5 + rx * 0.98, z: n.z - fz * 1.5 + rz * 0.98 };
+      if (Math.random() < 0.65) { spawnSmoke(rl.x, 0.3, rl.z); spawnSmoke(rr.x, 0.3, rr.z); }
+      stampSkid(rl, n.lastRL); stampSkid(rr, n.lastRR);
+      n.lastRL = rl; n.lastRR = rr;
+    } else { n.lastRL = n.lastRR = null; }
+
+    n.grp.position.set(n.x, n.y, n.z);
+    n.grp.rotation.order = 'YXZ';
+    n.grp.rotation.set(n.pitch, n.h, -steer * (drifting ? 0.06 : 0.03));
+    n.whls.forEach((w, wi) => { w.children[0].rotation.x += spd * dt * 0.25; if (wi < 2) w.rotation.y = steer * 0.4; });
+    n.tMat.color.setHex(drifting ? 0xff4444 : 0x991111);
+  }
+}
+
+const clock = new THREE.Clock(); let simT = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.045); simT += dt;
+
+  if (!started) {
+    updateNPCs(dt);
+    camera.position.set(Math.cos(simT * 0.22) * 58, 22, -24 + Math.sin(simT * 0.22) * 58);
+    camera.lookAt(0, 4, -36);
+    smoke.forEach(p => {
+      if (p.life > 0) {
+        p.life -= dt; p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.addScalar(dt * 2.2); p.mesh.material.opacity = Math.max(0, p.life * 0.72);
+        if (p.life <= 0) p.mesh.visible = false;
+      }
+    });
+    renderer.render(scene, camera); return;
+  }
+
+  if (!gameOver) {
+    if (!freeRoam) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0; bankDrift(true); gameOver = true;
+        if (totalScore > bestScore) { bestScore = totalScore; localStorage.setItem('ad_best', totalScore); }
+        document.getElementById('endScore').textContent = totalScore;
+        document.getElementById('endCombo').textContent = bestCombo;
+        document.getElementById('endLoops').textContent = stunts;
+        document.getElementById('endOverlay').classList.add('show');
+      }
+    }
+
+    const fwdX = Math.sin(car.h), fwdZ = Math.cos(car.h);
+    const steer = ((keys.a||keys.arrowleft?1:0) - (keys.d||keys.arrowright?1:0)) || (mInp.l - mInp.r);
+    const gas = (keys.w||keys.arrowup||mInp.g) ? 1 : 0;
+    const brk = (keys.s||keys.arrowdown||mInp.b) ? 1 : 0;
+    const driftKey = !!(keys.Space || mInp.d);
+    const boostKey = !!(keys.shift || mInp.n) && car.nos > 2;
+
+    if (car.onLoop) {
+      // Smooth guided 360° corkscrew stunt loop!
+      car.loopT += dt * 0.85;
+      const a = car.loopT * Math.PI * 2;
+      car.x = LOOP_X + (car.loopT - 0.5) * 11.5;
+      car.y = LOOP_R - Math.cos(a) * (LOOP_R - 0.7);
+      car.z = LOOP_Z - Math.sin(a) * (LOOP_R - 0.7);
+      carGrp.position.set(car.x, car.y, car.z);
+      carGrp.rotation.order = 'YXZ';
+      carGrp.rotation.set(a, Math.PI, 0);
+      if (car.loopT >= 1.0) {
+        car.onLoop = false; car.y = 0; car.h = Math.PI;
+        car.vx = 0; car.vz = -42; car.pitch = 0;
+        stunts++; bankPts += 1500; mult = Math.min(5, mult + 1); comboT = 3.0;
+        toast('LOOP-DE-LOOP! +1500'); tone(440, 1080, 0.28, 0.16);
+      }
+    } else {
+      // Acceleration, Nitro & Steering
+      const accel = boostKey ? 44 : 26;
+      if (boostKey) car.nos = Math.max(0, car.nos - dt * 36);
+      else car.nos = Math.min(100, car.nos + dt * 11);
+
+      if (car.grounded) {
+        if (gas) { car.vx += fwdX * accel * dt; car.vz += fwdZ * accel * dt; }
+        if (brk) { car.vx -= fwdX * 22 * dt; car.vz -= fwdZ * 22 * dt; }
+      }
+
+      const spd = Math.hypot(car.vx, car.vz);
+      const steerRate = driftKey ? 3.25 : 2.35;
+      if (spd > 1.2) {
+        const sign = (car.vx * fwdX + car.vz * fwdZ) >= -0.5 ? 1 : -1;
+        car.h += steer * steerRate * Math.min(1, spd / 12) * sign * dt;
+      }
+
+      // Grip vs Drift lateral slip!
+      const nfx = Math.sin(car.h), nfz = Math.cos(car.h);
+      const rightX = Math.cos(car.h), rightZ = -Math.sin(car.h);
+      const fwdVel = car.vx * nfx + car.vz * nfz;
+      const latVel = car.vx * rightX + car.vz * rightZ;
+      const grip = driftKey ? 1.85 : 6.4;
+      const newLat = latVel * Math.max(0, 1 - grip * dt);
+      const drag = driftKey ? 0.992 : 0.995;
+      const clampedFwd = Math.max(-22, Math.min(boostKey ? 56 : 42, fwdVel * Math.pow(drag, dt * 60)));
+      car.vx = nfx * clampedFwd + rightX * newLat;
+      car.vz = nfz * clampedFwd + rightZ * newLat;
+
+      car.x += car.vx * dt; car.z += car.vz * dt;
+
+      // Boost Pads
+      for (const bp of boostPads) {
+        if (Math.hypot(car.x - bp.x, car.z - bp.z) < bp.r && car.grounded) {
+          car.vx += nfx * 58 * dt; car.vz += nfz * 58 * dt;
+          car.nos = Math.min(100, car.nos + dt * 45);
+        }
+      }
+
+      // Enter 360° Vertical Loop!
+      if (!car.onLoop && Math.abs(car.x - (LOOP_X - 5.2)) < 5.8 && Math.abs(car.z - (LOOP_Z + 2)) < 5.5 && car.vz < -16 && car.y < 2.2) {
+        car.onLoop = true; car.loopT = 0; toast('🌀 FULL 360° LOOP!'); tone(320, 760, 0.22, 0.14);
+      }
+
+      // Launch Ramps
+      let onRamp = false;
+      for (const r of ramps) {
+        const dx = car.x - r.x, dz = car.z - r.z;
+        const c = Math.cos(-r.rotY), s = Math.sin(-r.rotY);
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) < r.w * 0.5 && Math.abs(lz) < r.len * 0.5 && car.y < r.h + 1.5) {
+          const t = (lz + r.len * 0.5) / r.len;
+          const rampY = t * r.h;
+          if (car.y <= rampY + 0.5) {
+            car.y = rampY; car.vy = Math.max(car.vy, spd * (r.h / r.len) * 1.15);
+            car.pitch = -Math.atan2(r.h, r.len); onRamp = true; car.grounded = true;
+          }
+        }
+      }
+      if (!onRamp) {
+        car.vy -= 26 * dt; car.y += car.vy * dt;
+        if (car.y <= 0) {
+          if (!car.grounded && airT > 0.65) {
+            const pts = Math.round(airT * 420); stunts++; bankPts += pts; comboT = 2.8;
+            toast(`BIG AIR! +${pts}`); tone(380, 720, 0.16, 0.12);
+          }
+          car.y = 0; car.vy = 0; car.grounded = true; airT = 0; car.pitch = THREE.MathUtils.lerp(car.pitch, 0, dt * 10);
+        } else { car.grounded = false; airT += dt; car.pitch = THREE.MathUtils.lerp(car.pitch, -car.vy * 0.025, dt * 6); }
+      }
+
+      // Solid Walls & Containers (hard slam cancels unbanked drift!)
+      let slammed = false;
+      for (const w of walls) {
+        if (car.y > w.h) continue;
+        const cx = Math.max(w.x - w.hw, Math.min(car.x, w.x + w.hw));
+        const cz = Math.max(w.z - w.hd, Math.min(car.z, w.z + w.hd));
+        const dx = car.x - cx, dz = car.z - cz, d = Math.hypot(dx, dz);
+        if (d < 1.9 && d > 1e-4) {
+          const nx = dx / d, nz = dz / d;
+          car.x += nx * (1.9 - d); car.z += nz * (1.9 - d);
+          const vn = car.vx * nx + car.vz * nz;
+          if (vn < -10) slammed = true;
+          if (vn < 0) { car.vx -= 1.35 * vn * nx; car.vz -= 1.35 * vn * nz; }
+        }
+      }
+      if (slammed && bankPts > 120) { toast('💥 WALL SLAM — COMBO LOST!'); bankPts = 0; mult = 1; comboT = 0; tone(140, 50, 0.25, 0.18, 'sawtooth'); }
+
+      // Drift Scoring, Smoke & Skidmarks
+      const slipDeg = Math.abs(Math.atan2(latVel, Math.abs(fwdVel) + 1)) * 57.3;
+      const isDrifting = car.grounded && spd > 9 && (slipDeg > 14 || (driftKey && slipDeg > 8));
+      if (isDrifting) {
+        driftTime += dt;
+        bankPts += (slipDeg * 4.5 + spd * 1.4) * dt;
+        mult = Math.min(5, 1 + Math.floor(driftTime / 2.2));
+        comboT = 2.5;
+        car.nos = Math.min(100, car.nos + dt * 14);
+        // Rear wheel positions
+        const rl = { x: car.x - nfx * 1.5 - rightX * 0.98, z: car.z - nfz * 1.5 - rightZ * 0.98 };
+        const rr = { x: car.x - nfx * 1.5 + rightX * 0.98, z: car.z - nfz * 1.5 + rightZ * 0.98 };
+        spawnSmoke(rl.x, 0.3, rl.z); spawnSmoke(rr.x, 0.3, rr.z);
+        stampSkid(rl, lastRearL); stampSkid(rr, lastRearR);
+        lastRearL = rl; lastRearR = rr;
+      } else {
+        lastRearL = lastRearR = null;
+        if (comboT > 0) { comboT -= dt; if (comboT <= 0) bankDrift(); }
+      }
+
+      // Apply transforms & wheel spin
+      carGrp.position.set(car.x, car.y, car.z);
+      carGrp.rotation.order = 'YXZ';
+      carGrp.rotation.set(car.pitch, car.h, -steer * (isDrifting ? 0.06 : 0.03));
+      wheels.forEach((w, i) => { w.children[0].rotation.x += spd * dt * 0.25; if (i < 2) w.rotation.y = steer * 0.42; });
+      tailMat.color.setHex((brk || driftKey) ? 0xff4444 : 0x991111);
+
+      // Dynamic drift chase camera
+      const backX = car.x - nfx * 11.5 - car.vx * 0.06;
+      const backZ = car.z - nfz * 11.5 - car.vz * 0.06;
+      camera.fov = THREE.MathUtils.lerp(camera.fov, boostKey ? 74 : 62, 1 - Math.pow(0.01, dt));
+      camera.updateProjectionMatrix();
+      camera.position.lerp(new THREE.Vector3(backX, car.y + 4.8, backZ), 1 - Math.pow(0.0005, dt));
+      camera.lookAt(car.x + nfx * 4, car.y + 1.4, car.z + nfz * 4);
+    }
+
+    // Follow camera slightly wider during loop
+    if (car.onLoop) {
+      camera.position.lerp(new THREE.Vector3(car.x + 28, car.y + 10, car.z + 24), 0.1);
+      camera.lookAt(car.x, car.y, car.z);
+    }
+
+    // Update 5 Autonomous Drift & Stunt NPCs
+    updateNPCs(dt);
+
+    // Gentle bumper-to-bumper collision with player
+    if (!car.onLoop) {
+      for (const n of npcs) {
+        if (n.onLoop || Math.abs(car.y - n.y) > 2.5) continue;
+        const dx = car.x - n.x, dz = car.z - n.z, d = Math.hypot(dx, dz);
+        if (d < 3.4 && d > 1e-4) {
+          const nx = dx / d, nz = dz / d, push = (3.4 - d) * 0.5;
+          car.x += nx * push; car.z += nz * push;
+          n.x -= nx * push; n.z -= nz * push;
+          car.vx += nx * 6; car.vz += nz * 6;
+          n.vx -= nx * 6; n.vz -= nz * 6;
+        }
+      }
+    }
+
+    // HUD
+    document.getElementById('scoreVal').textContent = totalScore;
+    document.getElementById('timeVal').textContent = Math.ceil(timeLeft);
+    document.getElementById('spdVal').textContent = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+    document.getElementById('nosFill').style.width = `${car.nos}%`;
+    const db = document.getElementById('driftBox');
+    db.classList.toggle('show', bankPts > 15);
+    document.getElementById('driftPts').textContent = `+${Math.round(bankPts)}`;
+    document.getElementById('driftMult').textContent = `×${mult}`;
+    document.getElementById('comboFill').style.width = `${Math.max(0, (comboT / 2.5) * 100)}%`;
+  }
+
+  smoke.forEach(p => {
+    if (p.life > 0) {
+      p.life -= dt; p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+      p.mesh.scale.addScalar(dt * 2.2); p.mesh.material.opacity = Math.max(0, p.life * 0.72);
+      if (p.life <= 0) p.mesh.visible = false;
+    }
+  });
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+loadingEl.style.opacity = '0'; setTimeout(() => loadingEl.style.display = 'none', 300);
+animate();
+})();
+</script>
+</body>
+</html>

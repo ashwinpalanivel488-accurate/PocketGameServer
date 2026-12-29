@@ -1,0 +1,202 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#07111f"><title>Car Dodge - PocketGame</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;color:white;font-family:system-ui,Arial}#game{display:block;width:100vw;height:100vh;touch-action:none;background:#15222b}#game{height:100vh}#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;text-shadow:0 2px 5px #000;font-size:16px}#menu{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#06101dcc;padding:20px}#panel{width:360px;max-width:100%;text-align:center;background:#10243a;border:1px solid #41627d;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}h1{margin:0 0 8px;font-size:2rem}p{color:#c2d6e8;line-height:1.5}button{border:0;border-radius:14px;background:#16b8e6;color:#00111c;font-weight:900;font-size:17px;padding:13px 22px;cursor:pointer}#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none}.ctrl{pointer-events:auto;width:72px;height:64px;border-radius:18px;background:#163e59dd;border:1px solid #76c8e8;color:white;font-size:28px;touch-action:none}#back{position:fixed;top:10px;left:50%;transform:translateX(-50%);color:#d4eaff;text-decoration:none;font-size:13px;background:#07111f99;padding:6px 12px;border-radius:20px}@media(hover:hover) and (pointer:fine){#controls{opacity:.35}.ctrl{width:55px;height:48px}}
+</style></head><body><canvas id="game"></canvas><a id="back" href="index.html">← POCKETGAME</a><div id="hud"><span id="score">SCORE 0</span><span id="best">BEST 0</span></div><div id="controls"><button class="ctrl" id="left" aria-label="Left">◀</button><button class="ctrl" id="right" aria-label="Right">▶</button></div><div id="menu"><div id="panel"><h1>🏎️ Car Dodge</h1><p id="message">Dodge the traffic. Use ◀ ▶, A/D, or swipe left and right.</p><button id="start">START GAME</button></div></div>
+<script>
+(function () {
+    'use strict';
+    var canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+    var scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), menu = document.getElementById('menu'), msg = document.getElementById('message'), startBtn = document.getElementById('start');
+    var w = 0, h = 0, dpr = 1, lanes = 3, lane = 1, playerX = 0, traffic = [], score = 0, best = 0, active = false, last = 0, spawn = 0, speed = 250, roadOffset = 0, keys = {};
+    try { best = Number(localStorage.getItem('pg_car_best') || 0); } catch (e) { }
+    bestEl.textContent = 'BEST ' + best;
+    function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = innerWidth; h = innerHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        playerX = laneX(lane);
+        draw();
+    }
+    function road() { return { x: w * 0.13, width: w * 0.74 } }
+    function laneX(i) {
+        var r = road();
+        return r.x + r.width * (i + 0.5) / 3;
+    }
+    function rounded(x, y, ww, hh, r) {
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(x, y, ww, hh, r);
+        } else {
+            r = Math.min(r, ww / 2, hh / 2);
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + ww - r, y);
+            ctx.quadraticCurveTo(x + ww, y, x + ww, y + r);
+            ctx.lineTo(x + ww, y + hh - r);
+            ctx.quadraticCurveTo(x + ww, y + hh, x + ww - r, y + hh);
+            ctx.lineTo(x + r, y + hh);
+            ctx.quadraticCurveTo(x, y + hh, x, y + hh - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+        }
+        ctx.closePath();
+        ctx.fill()
+    }
+    function drawCar(x, y, ww, hh, color, player) {
+        ctx.fillStyle = '#080d12';
+        rounded(x - ww * 0.12, y + hh * 0.16, ww * 0.22, hh * 0.25, 5);
+        rounded(x + ww * 0.90, y + hh * 0.16, ww * 0.22, hh * 0.25, 5);
+        rounded(x - ww * 0.12, y + hh * 0.65, ww * 0.22, hh * 0.25, 5);
+        rounded(x + ww * 0.90, y + hh * 0.65, ww * 0.22, hh * 0.25, 5);
+        ctx.fillStyle = color;
+        rounded(x, y, ww, hh, Math.max(5, ww * 0.18));
+        ctx.fillStyle = player ? '#b9f4ff' : '#c9e8ff';
+        rounded(x + ww * 0.19, y + hh * 0.16, ww * 0.62, hh * 0.23, 5);
+        ctx.fillStyle = '#172b3a';
+        rounded(x + ww * 0.16, y + hh * 0.47, ww * 0.68, hh * 0.22, 4);
+        ctx.fillStyle = '#fff5a8';
+        ctx.fillRect(x + ww * 0.12, y + hh * 0.88, ww * 0.2, hh * 0.06);
+        ctx.fillRect(x + ww * 0.68, y + hh * 0.88, ww * 0.2, hh * 0.06);
+        if (player) {
+            ctx.strokeStyle = '#e8fbff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 1, y + 1, ww - 2, hh - 2);
+        }
+    }
+    function draw() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#173b2b';
+        ctx.fillRect(0, 0, w, h);
+        var r = road();
+        ctx.fillStyle = '#303a43';
+        ctx.fillRect(r.x, 0, r.width, h);
+        ctx.fillStyle = '#f2f2f2';
+        ctx.fillRect(r.x, 0, 5, h);
+        ctx.fillRect(r.x + r.width - 5, 0, 5, h);
+        ctx.strokeStyle = '#d7dce0';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([28, 24]);
+        ctx.lineDashOffset = -roadOffset;
+        for (var i = 1; i < 3; i++) {
+            var x = r.x + r.width * i / 3;
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke()
+        }
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#e8d6a5';
+        for (var y = -20 + (roadOffset % 70); y < h; y += 70) {
+            ctx.fillRect(r.x - 13, y, 5, 25);
+            ctx.fillRect(r.x + r.width + 8, y, 5, 25)
+        }
+        var carW = Math.min(54, w * 0.13), carH = Math.min(92, h * 0.15), py = h - carH - 35;
+        traffic.forEach(function (o) {
+            drawCar(laneX(o.lane) - carW / 2, o.y, carW, carH, o.color);
+        });
+        drawCar(laneX(lane) - carW / 2, py, carW, carH, '#00bfff', true);
+    }
+    function update(dt) {
+        if (!active) return;
+        score += dt * 10;
+        speed = Math.min(470, 250 + score * 1.3);
+        spawn -= dt;
+        roadOffset = (roadOffset + speed * dt) % 52;
+        if (spawn <= 0) {
+            var l = Math.floor(Math.random() * 3);
+            traffic.push({ lane: l, y: -110, color: ['#ff594f', '#ffbd45', '#ad8cff', '#f05ca8'][Math.floor(Math.random() * 4)] });
+            spawn = Math.max(0.48, 1.05 - score / 500);
+        }
+        traffic.forEach(function (o) {
+            o.y += speed * dt;
+        });
+        traffic = traffic.filter(function (o) { return o.y < h + 120; });
+        var cw = Math.min(54, w * 0.13), ch = Math.min(92, h * 0.15), py = h - ch - 35;
+        for (var i = 0; i < traffic.length; i++) {
+            var o = traffic[i];
+            if (o.lane === lane && o.y + ch * 0.82 > py + ch * 0.12 && o.y < py + ch * 0.88) {
+                endGame();
+                break;
+            }
+        }
+        scoreEl.textContent = 'SCORE ' + Math.floor(score);
+        draw();
+    }
+    function loop(t) {
+        var dt = Math.min((t - last) / 1000 || 0, 0.04);
+        last = t;
+        update(dt);
+        requestAnimationFrame(loop);
+    }
+    function start() {
+        traffic = [];
+        score = 0;
+        speed = 250;
+        spawn = 0.5;
+        lane = 1;
+        active = true;
+        menu.style.display = 'none';
+        scoreEl.textContent = 'SCORE 0';
+        draw();
+    }
+    function endGame() {
+        active = false;
+        var s = Math.floor(score);
+        if (s > best) {
+            best = s;
+            try {
+                localStorage.setItem('pg_car_best', best);
+            } catch (e) { }
+            bestEl.textContent = 'BEST ' + best;
+        }
+        msg.textContent = 'Game over! Your score: ' + s + '. Try again and beat your best.';
+        startBtn.textContent = 'PLAY AGAIN';
+        menu.style.display = 'flex';
+    }
+    function move(dir) {
+        if (!active) return;
+        lane = Math.max(0, Math.min(2, lane + dir));
+        draw();
+    }
+    startBtn.addEventListener('click', start);
+    document.getElementById('left').addEventListener('click', function (e) {
+        e.preventDefault();
+        move(-1);
+    });
+    document.getElementById('right').addEventListener('click', function (e) {
+        e.preventDefault();
+        move(1);
+    });
+    window.addEventListener('keydown', function (e) {
+        if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].indexOf(e.key) >= 0) {
+            e.preventDefault();
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            move(-1);
+        }
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            move(1);
+        }
+        if (e.key === 'Enter' && !active) {
+            start();
+        }
+    });
+    var sx = 0, sy = 0;
+    canvas.addEventListener('touchstart', function (e) {
+        sx = e.changedTouches[0].clientX;
+        sy = e.changedTouches[0].clientY;
+    }, { passive: true });
+    canvas.addEventListener('touchend', function (e) {
+        var dx = e.changedTouches[0].clientX - sx;
+        if (Math.abs(dx) > 25) {
+            move(dx > 0 ? 1 : -1);
+        }
+    }, { passive: true });
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(loop);
+})();
+</script></body></html>

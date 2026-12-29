@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2d8be8">
+<title>SUBWAY SURFERS 3D</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#68b8f8;font-family:'Trebuchet MS','Segoe UI',Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+
+/* Clean Minimalist Subway Surfers HUD (NO settings, NO sign-in!) */
+#scoreBox{position:absolute;right:14px;top:12px;text-align:right;text-shadow:0 3px 0 #0a2540,0 5px 12px rgba(0,0,0,.45)}
+#scoreRow{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+#multBadge{background:#ffc400;color:#111;font-size:15px;font-weight:900;padding:2px 8px;border-radius:8px;border:2px solid #fff;box-shadow:0 3px 0 #b45309}
+#scoreVal{font-size:34px;font-weight:900;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1}
+#coinRow{margin-top:4px;font-size:20px;font-weight:900;color:#ffd54f;display:flex;align-items:center;justify-content:flex-end;gap:5px}
+
+#hubLink{position:absolute;left:12px;top:12px;pointer-events:auto;background:rgba(10,30,52,.78);color:#fff;text-decoration:none;font-size:11px;font-weight:900;padding:6px 12px;border-radius:10px;border:2px solid rgba(255,255,255,.5);letter-spacing:.6px}
+
+/* Active Power-Up Timers */
+#powerBar{position:absolute;left:12px;top:58px;display:flex;flex-direction:column;gap:6px}
+.pwItem{display:none;align-items:center;gap:6px;background:rgba(10,25,45,.82);padding:4px 10px;border-radius:10px;border:2px solid #fff;font-size:11px;font-weight:900}
+.pwItem.on{display:flex}
+.pwTrack{width:68px;height:7px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden}
+.pwFill{height:100%;width:100%;background:#ffc400}
+
+/* Hoverboard quick button */
+#boardBtn{position:absolute;left:14px;bottom:16px;pointer-events:auto;background:linear-gradient(135deg,#00e5ff,#0284c7);color:#041a2b;border:2.5px solid #fff;border-radius:14px;padding:8px 14px;font-size:12px;font-weight:900;box-shadow:0 4px 0 #075985;cursor:pointer;display:flex;align-items:center;gap:6px}
+#boardBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #075985}
+#boardBtn.active{background:linear-gradient(135deg,#ffc400,#ff8a00);box-shadow:0 4px 0 #b45309}
+
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:18px;font-weight:900;color:#ffc400;text-shadow:0 3px 0 #0a2540,0 5px 14px #000;opacity:0;transition:opacity .18s;white-space:nowrap;letter-spacing:1px}
+
+/* Minimalist Tap-to-Play Overlay (NO settings, NO login!) */
+#startOverlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(6,24,48,.22);z-index:20;text-align:center;cursor:pointer}
+#logo{font-size:56px;font-weight:900;font-style:italic;letter-spacing:2px;color:#ffc400;line-height:.95;text-shadow:0 5px 0 #b91c1c,0 10px 24px rgba(0,0,0,.55)}
+#logo span{color:#fff;display:block;font-size:44px;text-shadow:0 5px 0 #0369a1,0 10px 24px rgba(0,0,0,.55)}
+#bestChip{background:rgba(10,30,52,.82);border:2px solid #fff;border-radius:14px;padding:6px 18px;font-size:14px;font-weight:900;color:#ffd54f}
+#tapPlay{background:linear-gradient(180deg,#4ade80,#16a34a);color:#fff;border:3px solid #fff;border-radius:18px;padding:14px 48px;font-size:24px;font-weight:900;letter-spacing:2px;box-shadow:0 6px 0 #14532d,0 12px 28px rgba(0,0,0,.4);cursor:pointer;animation:pulse 1.1s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+#ctrlHint{font-size:12px;font-weight:800;text-shadow:0 2px 6px #000}
+
+/* Instant Game Over Overlay */
+#endOverlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,20,38,.72);backdrop-filter:blur(4px);z-index:25;text-align:center}
+#endOverlay.show{display:flex}
+#endCard{background:linear-gradient(180deg,#0284c7,#0f3d6e);border:3px solid #fff;border-radius:22px;padding:26px 38px;min-width:290px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#endCard h1{margin:0 0 12px;font-size:38px;font-style:italic;color:#ffc400;text-shadow:0 4px 0 #b45309}
+.erow{display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin:8px 0;padding:6px 12px;background:rgba(0,0,0,.25);border-radius:10px}
+.erow b{color:#ffd54f}
+#replayBtn{margin-top:14px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#fff;border:3px solid #fff;border-radius:14px;padding:12px 42px;font-size:20px;font-weight:900;letter-spacing:1.5px;box-shadow:0 5px 0 #14532d;cursor:pointer}
+
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#2d8be8,#88cbff);color:#061a2e;z-index:40;transition:opacity .3s}
+#loading strong{font-size:34px;font-style:italic;letter-spacing:3px}
+@media (max-width:600px){
+  #logo{font-size:40px}#logo span{font-size:32px}
+  #scoreVal{font-size:26px}#coinRow{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><div><strong>SUBWAY SURFERS</strong></div></div>
+
+<div id="hud">
+  <a id="hubLink" href="index.html">← HUB</a>
+  <div id="scoreBox">
+    <div id="scoreRow"><span id="multBadge">x1</span><span id="scoreVal">0</span></div>
+    <div id="coinRow">● <span id="coinVal">0</span></div>
+  </div>
+  <div id="powerBar">
+    <div class="pwItem" id="pwMag">🧲<div class="pwTrack"><div class="pwFill" id="pwMagF" style="background:#ef4444"></div></div></div>
+    <div class="pwItem" id="pwJet">🚀<div class="pwTrack"><div class="pwFill" id="pwJetF" style="background:#38bdf8"></div></div></div>
+    <div class="pwItem" id="pwSneak">👟<div class="pwTrack"><div class="pwFill" id="pwSneakF" style="background:#22e56b"></div></div></div>
+    <div class="pwItem" id="pwMult">2X<div class="pwTrack"><div class="pwFill" id="pwMultF" style="background:#ffc400"></div></div></div>
+    <div class="pwItem" id="pwBoard">🛹<div class="pwTrack"><div class="pwFill" id="pwBoardF" style="background:#00e5ff"></div></div></div>
+  </div>
+  <button id="boardBtn">🛹 <span id="boardCount">3</span> (Q)</button>
+  <div id="toast"></div>
+</div>
+
+<div id="startOverlay">
+  <div id="logo">SUBWAY<span>SURFERS</span></div>
+  <div id="bestChip">BEST: <span id="bestVal">0</span></div>
+  <button id="tapPlay">TAP TO PLAY</button>
+  <div id="ctrlHint">Swipe / Arrows / Space = Jump • Q / Double-Tap = Hoverboard</div>
+</div>
+
+<div id="endOverlay">
+  <div id="endCard">
+    <h1>CAUGHT!</h1>
+    <div class="erow"><span>SCORE</span><b id="endScore">0</b></div>
+    <div class="erow"><span>BEST</span><b id="endBest">0</b></div>
+    <div class="erow"><span>COINS</span><b id="endCoins">0</b></div>
+    <button id="replayBtn">PLAY</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const loadingEl=document.getElementById('loading');
+if(!window.THREE){loadingEl.innerHTML='<div><strong>3D ENGINE NOT LOADED</strong></div>';return;}
+addEventListener('error',ev=>{loadingEl.style.display='grid';loadingEl.style.opacity='1';loadingEl.innerHTML='<div><strong>ERROR</strong><div>'+ev.message+'</div></div>';});
+
+const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.4 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+document.getElementById('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x88cbff);
+scene.fog = new THREE.Fog(0xa8dcff, 80, 250);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.2, 340);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8a99, 1.35));
+const sun = new THREE.DirectionalLight(0xfff8ea, 2.1);
+sun.position.set(40, 80, 45); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 55; sun.shadow.camera.bottom = -45;
+scene.add(sun);
+
+// Bright sunny daytime sky dome
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(290, 22, 12),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=clamp(d.y,0.0,1.0); gl_FragColor=vec4(mix(vec3(0.84,0.95,1.0),vec3(0.18,0.58,0.95),smoothstep(0.0,0.85,h)),1.0); }`
+  })
+));
+
+const LANE_W = 3.2; // 3 classic tracks: x = -3.2, 0, +3.2
+const LANES = [-LANE_W, 0, LANE_W];
+const TRAIN_H = 3.6;
+
+function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function makeTex(c,rx=1,ry=1){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;return t;}
+
+// Railway ballast ground texture
+const gc=makeCanvas(256,256), gg=gc.getContext('2d');
+gg.fillStyle='#8c7f70'; gg.fillRect(0,0,256,256);
+for(let i=0;i<7000;i++){const v=110+Math.floor(Math.random()*58);gg.fillStyle=`rgb(${v},${v-8},${v-16})`;gg.fillRect(Math.random()*256,Math.random()*256,2,2);}
+const groundTex=makeTex(gc,6,50);
+
+// Colorful painted subway train side texture!
+function makeTrainMat(baseHex, stripeHex) {
+  const c=makeCanvas(256,128), g=c.getContext('2d');
+  g.fillStyle=baseHex; g.fillRect(0,0,256,128);
+  g.fillStyle=stripeHex; g.fillRect(0,72,256,20);
+  g.fillStyle='#dff4ff'; for(let x=14;x<240;x+=46)g.fillRect(x,24,34,34);
+  g.fillStyle='#222831'; g.fillRect(0,112,256,16);
+  return new THREE.MeshStandardMaterial({ map:makeTex(c,1,1), roughness:0.38, metalness:0.25 });
+}
+const trainMats = [
+  makeTrainMat('#e63946', '#ffd166'),
+  makeTrainMat('#1d6fa5', '#a8dadc'),
+  makeTrainMat('#2a9d8f', '#f4a261'),
+  makeTrainMat('#f77f00', '#fcbf49'),
+];
+const M = {
+  rail: new THREE.MeshStandardMaterial({ color: 0xb8c2cc, metalness: 0.75, roughness: 0.3 }),
+  sleeper: new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.9 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0xb8aea0, roughness: 0.88 }),
+  bush: new THREE.MeshStandardMaterial({ color: 0x45a349, roughness: 0.85 }),
+  bldg1: new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: 0.82 }),
+  bldg2: new THREE.MeshStandardMaterial({ color: 0x5e8db5, roughness: 0.5, metalness: 0.2 }),
+  coin: new THREE.MeshStandardMaterial({ color: 0xffd000, emissive: 0xd97706, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.2 }),
+  barRed: new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.4 }),
+  barWhite: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }),
+  mag: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.5 }),
+  jet: new THREE.MeshStandardMaterial({ color: 0x00d4ff, emissive: 0x0284c7, emissiveIntensity: 0.6 }),
+  sneak: new THREE.MeshStandardMaterial({ color: 0x22e56b, emissive: 0x15803d, emissiveIntensity: 0.5 }),
+  mult: new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xb45309, emissiveIntensity: 0.6 }),
+  board: new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x0284c7, emissiveIntensity: 0.6 }),
+};
+
+// Endless Scrolling Track Bed, Rails, Sleepers, Walls & City Skyline!
+const trackGroup = new THREE.Group(); scene.add(trackGroup);
+const bed = new THREE.Mesh(new THREE.PlaneGeometry(14, 320), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 }));
+bed.rotation.x = -Math.PI/2; bed.position.set(0, 0, -130); bed.receiveShadow = true; trackGroup.add(bed);
+// Side grass strips & concrete retaining walls
+for (const s of [-1, 1]) {
+  const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 320), M.wall);
+  w.position.set(s * 7.6, 1.8, -130); w.receiveShadow = true; trackGroup.add(w);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(40, 320), M.bush);
+  gr.rotation.x = -Math.PI/2; gr.position.set(s * 28, 0.02, -130); trackGroup.add(gr);
+}
+// Steel rails along all 3 tracks
+LANES.forEach(lx => {
+  for (const rx of [-0.72, 0.72]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 320), M.rail);
+    rail.position.set(lx + rx, 0.08, -130); trackGroup.add(rail);
+  }
+});
+// Animated sleepers + overhead arches + city buildings!
+const sleepers = [], arches = [], bldgs = [];
+for (let z = 12; z > -240; z -= 3.2) {
+  for (const lx of LANES) {
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.42), M.sleeper);
+    sl.position.set(lx, 0.04, z); scene.add(sl); sleepers.push(sl);
+  }
+}
+for (let z = -20; z > -240; z -= 38) {
+  const ag = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), M.rail); p.position.set(s*7.5, 4.5, 0); ag.add(p);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 0.6), M.rail); bar.position.set(0, 8.8, 0); ag.add(bar);
+  ag.position.z = z; scene.add(ag); arches.push(ag);
+}
+for (let z = 10; z > -240; z -= 24) {
+  for (const s of [-1, 1]) {
+    const h = 14 + Math.random() * 28;
+    const bm = new THREE.Mesh(new THREE.BoxGeometry(12, h, 18), Math.random() < 0.5 ? M.bldg1 : M.bldg2);
+    bm.position.set(s * (16 + Math.random() * 4), h * 0.5, z); scene.add(bm); bldgs.push(bm);
+  }
+}
+
+// Detailed Player Runner (classic hoodie, cap, sneakers, hoverboard & jetpack!)
+const runner = new THREE.Group(); scene.add(runner);
+const legMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 });
+const hoodieMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+const capMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.5 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xe5b28c, roughness: 0.75 });
+const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.32), legMat); legL.position.set(-0.2, 0.39, 0); legL.castShadow = true; runner.add(legL);
+const legR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.32), legMat); legR.position.set(0.2, 0.39, 0); legR.castShadow = true; runner.add(legR);
+const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.82, 0.42), hoodieMat); body.position.set(0, 1.18, 0); body.castShadow = true; runner.add(body);
+const armL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.7, 0.24), capMat); armL.position.set(-0.52, 1.18, 0); runner.add(armL);
+const armR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.7, 0.24), capMat); armR.position.set(0.52, 1.18, 0); runner.add(armR);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), skinMat); head.position.set(0, 1.85, 0); head.castShadow = true; runner.add(head);
+const cap = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.62), capMat); cap.position.set(0, 2.04, 0.04); runner.add(cap);
+const hoverBoardMesh = new THREE.Group();
+const hbDeck = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 2.5), M.board);
+hbDeck.castShadow = true; hoverBoardMesh.add(hbDeck);
+const hbTrim = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.08, 2.62), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+hbTrim.position.y = 0.05; hoverBoardMesh.add(hbTrim);
+const hbNose = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.16, 0.45), M.board);
+hbNose.position.set(0, 0.1, -1.28); hbNose.rotation.x = 0.35; hoverBoardMesh.add(hbNose);
+const hbTail = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.16, 0.45), M.board);
+hbTail.position.set(0, 0.1, 1.28); hbTail.rotation.x = -0.35; hoverBoardMesh.add(hbTail);
+const hbGlowMat = new THREE.MeshBasicMaterial({ color: 0x00f5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+const hbGlow = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.92, 16), hbGlowMat);
+hbGlow.rotation.x = -Math.PI/2; hbGlow.position.y = -0.14; hoverBoardMesh.add(hbGlow);
+hoverBoardMesh.position.set(0, 0.32, 0); hoverBoardMesh.visible = false; scene.add(hoverBoardMesh);
+const jetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.62, 0.34), M.jet);
+jetMesh.position.set(0, 1.25, 0.34); jetMesh.visible = false; runner.add(jetMesh);
+
+// Chasing Inspector & Guard Dog behind the player!
+const cop = new THREE.Group(); scene.add(cop);
+const copBody = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.9, 0.46), new THREE.MeshStandardMaterial({ color: 0x1e3a5f })); copBody.position.y = 1.15; cop.add(copBody);
+const copHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), skinMat); copHead.position.y = 1.85; cop.add(copHead);
+const copHat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.62), new THREE.MeshStandardMaterial({ color: 0x0f172a })); copHat.position.y = 2.08; cop.add(copHat);
+const dog = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.85), new THREE.MeshStandardMaterial({ color: 0x8b5a2b })); dog.position.set(0.85, 0.32, 0.3); cop.add(dog);
+
+// Audio
+let audioCtx=null;
+function initAudio(){if(!audioCtx)try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+function tone(f1,f2,d=0.1,v=0.1,t='sine'){if(!audioCtx||audioCtx.state!=='running')return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f1,now);o.frequency.exponentialRampToValueAtTime(f2,now+d);g.gain.setValueAtTime(v,now);g.gain.exponentialRampToValueAtTime(0.001,now+d);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+d+0.02);}
+
+// Game State & Procedural Spawning
+let obstacles = [], coins = [], powerups = [];
+let started=false, gameOver=false, lane=1, curX=0, y=0, vy=0, grounded=true, rollT=0, spd=24;
+let score=0, coinCount=0, boards=3, boardActive=false, boardT=0, stumbleT=0, copDist=6.0;
+let magT=0, jetT=0, sneakT=0, multT=0, spawnZ=-40, runT=0;
+let best = Number(localStorage.getItem('ss_best') || 0);
+document.getElementById('bestVal').textContent = best;
+const toastEl=document.getElementById('toast'); let toastTimer;
+function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.opacity=0,1200);}
+
+function spawnTrain(ln, z, moving = false) {
+  const len = 18 + Math.random() * 10;
+  const blockedAhead = moving && obstacles.some(o => o.lane === ln && o.speed === 0 && o.zBack > z && o.zBack < z + 110);
+  const trainSpd = (moving && !blockedAhead) ? 14 : 0;
+  const mat = trainMats[Math.floor(Math.random() * trainMats.length)];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2.75, TRAIN_H, len), mat);
+  m.position.set(LANES[ln], TRAIN_H * 0.5, z - len * 0.5); m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  obstacles.push({ type: 'train', mesh: m, lane: ln, x: LANES[ln], zFront: z, zBack: z - len, len, h: TRAIN_H, speed: trainSpd });
+  // Line of coins on top of train roof!
+  for (let cz = z - 2; cz > z - len + 2; cz -= 3.2) spawnCoin(ln, TRAIN_H + 0.85, cz);
+}
+function spawnBarrier(ln, z, low) {
+  const g = new THREE.Group();
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.7, low ? 1.15 : 1.5, 0.45), M.barRed);
+  bar.position.y = low ? 0.65 : 2.15; bar.castShadow = true; g.add(bar);
+  const st = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.25, 0.47), M.barWhite);
+  st.position.y = low ? 0.8 : 2.0; g.add(st);
+  if (!low) for (const sx of [-1.25, 1.25]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), M.barWhite); p.position.set(sx, 1.4, 0); g.add(p); }
+  g.position.set(LANES[ln], 0, z); scene.add(g);
+  obstacles.push({ type: low ? 'low' : 'high', mesh: g, lane: ln, x: LANES[ln], zFront: z + 0.5, zBack: z - 0.5, h: low ? 1.3 : 3.2, speed: 0 });
+}
+function spawnCoin(ln, cy, cz) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 12), M.coin);
+  m.rotation.z = Math.PI/2; m.position.set(LANES[ln], cy, cz); scene.add(m);
+  coins.push({ mesh: m, x: LANES[ln], y: cy, z: cz, taken: false });
+}
+function spawnPower(ln, cz) {
+  const types = ['mag', 'jet', 'sneak', 'mult'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), M[type]);
+  m.position.set(LANES[ln], 1.1, cz); scene.add(m);
+  powerups.push({ type, mesh: m, x: LANES[ln], y: 1.1, z: cz, taken: false });
+}
+function spawnRow(z) {
+  const pat = Math.random();
+  const free = Math.floor(Math.random() * 3);
+  if (pat < 0.45) {
+    // 1 or 2 trains leaving a clear lane!
+    for (let ln = 0; ln < 3; ln++) {
+      if (ln === free) {
+        if (Math.random() < 0.7) for (let k = 0; k < 5; k++) spawnCoin(ln, 0.9, z - k * 3.0);
+        if (Math.random() < 0.25) spawnPower(ln, z - 6);
+      } else if (Math.random() < 0.75) {
+        spawnTrain(ln, z, Math.random() < 0.45);
+      }
+    }
+  } else {
+    // Classic barriers row
+    for (let ln = 0; ln < 3; ln++) {
+      if (Math.random() < 0.65) spawnBarrier(ln, z, Math.random() < 0.5);
+      else for (let k = 0; k < 4; k++) spawnCoin(ln, 0.9, z - k * 2.8);
+    }
+  }
+}
+
+function clearEntities() {
+  obstacles.forEach(o => scene.remove(o.mesh)); obstacles = [];
+  coins.forEach(c => scene.remove(c.mesh)); coins = [];
+  powerups.forEach(p => scene.remove(p.mesh)); powerups = [];
+}
+
+function startRun() {
+  initAudio();
+  clearEntities();
+  lane = 1; curX = 0; y = 0; vy = 0; grounded = true; rollT = 0; spd = 24;
+  score = 0; coinCount = 0; boards = 3; boardActive = false; boardT = 0;
+  magT = 0; jetT = 0; sneakT = 0; multT = 0; copDist = 5.6; stumbleT = 0;
+  gameOver = false; started = true; spawnZ = -34;
+  hoverBoardMesh.visible = false; jetMesh.visible = false;
+  for (let i = 0; i < 9; i++) { spawnRow(spawnZ); spawnZ -= 26; }
+  document.getElementById('startOverlay').style.display = 'none';
+  document.getElementById('endOverlay').classList.remove('show');
+  updateBoardBtn();
+}
+
+function activateBoard() {
+  if (!started || gameOver || boardActive || boards <= 0) return;
+  boards--; boardActive = true; boardT = 22; hoverBoardMesh.visible = true;
+  tone(360, 760, 0.16, 0.14, 'triangle'); toast('HOVERBOARD ON!'); updateBoardBtn();
+}
+function updateBoardBtn() {
+  document.getElementById('boardCount').textContent = boards;
+  document.getElementById('boardBtn').classList.toggle('active', boardActive);
+}
+function doLeft() { if (started && !gameOver && lane > 0) { lane--; tone(220, 320, 0.06, 0.06); } }
+function doRight() { if (started && !gameOver && lane < 2) { lane++; tone(220, 320, 0.06, 0.06); } }
+function doJump() {
+  if (!started || gameOver || jetT > 0) return;
+  if (grounded) { vy = sneakT > 0 ? 18.8 : 13.6; grounded = false; rollT = 0; tone(240, 520, 0.12, 0.1); }
+}
+function doRoll() {
+  if (!started || gameOver || jetT > 0) return;
+  if (!grounded) vy = -26;
+  rollT = 0.65; tone(260, 110, 0.12, 0.08, 'sawtooth');
+}
+function crash() {
+  if (boardActive) {
+    boardActive = false; boardT = 0; hoverBoardMesh.visible = false; updateBoardBtn();
+    // Clear nearby obstacles on hoverboard shield break!
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      if (obstacles[i].zFront > -22 && obstacles[i].zBack < 8) { scene.remove(obstacles[i].mesh); obstacles.splice(i, 1); }
+    }
+    tone(420, 120, 0.28, 0.2, 'sawtooth'); toast('SAVED BY HOVERBOARD!'); return;
+  }
+  gameOver = true;
+  const sc = Math.round(score);
+  if (sc > best) { best = sc; localStorage.setItem('ss_best', best); }
+  document.getElementById('bestVal').textContent = best;
+  document.getElementById('endScore').textContent = sc;
+  document.getElementById('endBest').textContent = best;
+  document.getElementById('endCoins').textContent = coinCount;
+  document.getElementById('endOverlay').classList.add('show');
+  tone(200, 60, 0.35, 0.2, 'sawtooth');
+}
+
+// Controls: Keyboard + Touch Swipe + Double-tap Hoverboard!
+addEventListener('keydown', e => {
+  const k = e.key === ' ' ? 'Space' : e.key.toLowerCase();
+  if (['Space','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+  if (!started || gameOver) { if (k === 'Space' || k === 'enter') startRun(); return; }
+  if (k === 'a' || k === 'arrowleft') doLeft();
+  if (k === 'd' || k === 'arrowright') doRight();
+  if (k === 'w' || k === 'arrowup' || k === 'Space') doJump();
+  if (k === 's' || k === 'arrowdown') doRoll();
+  if (k === 'q') activateBoard();
+});
+let tx0=0, ty0=0, lastTap=0;
+renderer.domElement.addEventListener('touchstart', e => {
+  if (!e.changedTouches.length) return;
+  tx0 = e.changedTouches[0].clientX; ty0 = e.changedTouches[0].clientY;
+  const now = performance.now();
+  if (started && !gameOver && now - lastTap < 280) activateBoard();
+  lastTap = now;
+}, { passive: true });
+renderer.domElement.addEventListener('touchend', e => {
+  if (!started || gameOver || !e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - tx0, dy = e.changedTouches[0].clientY - ty0;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+  if (Math.abs(dx) > Math.abs(dy)) { if (dx > 0) doRight(); else doLeft(); }
+  else { if (dy < 0) doJump(); else doRoll(); }
+}, { passive: true });
+
+document.getElementById('startOverlay').addEventListener('click', startRun);
+document.getElementById('replayBtn').addEventListener('click', startRun);
+document.getElementById('boardBtn').addEventListener('click', e => { e.currentTarget.blur(); activateBoard(); });
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.045);
+  if (!started) {
+    camera.position.set(0, 6.2, 11); camera.lookAt(0, 2.2, -16);
+    renderer.render(scene, camera); return;
+  }
+  if (!gameOver) {
+    runT += dt;
+    spd = Math.min(48, 24 + runT * 0.34);
+    const mult = multT > 0 ? 2 : 1;
+    score += dt * spd * 0.9 * mult;
+
+    // Power-up timers
+    if (magT > 0) magT -= dt;
+    if (sneakT > 0) sneakT -= dt;
+    if (multT > 0) multT -= dt;
+    if (boardActive) { boardT -= dt; if (boardT <= 0) { boardActive = false; hoverBoardMesh.visible = false; updateBoardBtn(); } }
+    if (jetT > 0) {
+      jetT -= dt; jetMesh.visible = true; y = THREE.MathUtils.lerp(y, 8.2, dt * 5); vy = 0; grounded = false;
+      if (jetT <= 0) { jetMesh.visible = false; }
+      if (Math.random() < 0.25) spawnCoin(Math.floor(Math.random() * 3), 8.2, -32);
+    }
+
+    // Smooth lane switching + gravity
+    curX = THREE.MathUtils.lerp(curX, LANES[lane], Math.min(1, dt * 15));
+    if (rollT > 0) rollT -= dt;
+    let groundY = 0;
+    for (const o of obstacles) {
+      if (o.type === 'train' && Math.abs(curX - o.x) < 1.55 && o.zFront > -0.9 && o.zBack < 0.9 && y >= o.h - 0.65) {
+        groundY = Math.max(groundY, o.h);
+      }
+    }
+    if (jetT <= 0) {
+      vy -= 34 * dt; y += vy * dt;
+      if (y <= groundY) { y = groundY; vy = 0; grounded = true; }
+      else grounded = false;
+    }
+
+    // Animate player, hoverboard & chasing inspector
+    const hoverBob = boardActive ? 0.34 + Math.sin(runT * 9) * 0.08 : 0;
+    runner.position.set(curX, y + hoverBob, 0);
+    runner.scale.y = rollT > 0 ? 0.52 : 1.0;
+    const sw = (grounded && !boardActive) ? Math.sin(runT * (spd * 0.65)) * 0.65 : (boardActive ? 0.14 : 0.35);
+    legL.rotation.x = boardActive ? -0.18 : sw; legR.rotation.x = boardActive ? 0.18 : -sw;
+    armL.rotation.x = boardActive ? 0.25 : -sw * 0.8; armR.rotation.x = boardActive ? -0.25 : sw * 0.8;
+    runner.rotation.z = (LANES[lane] - curX) * -0.07;
+    if (boardActive) {
+      hoverBoardMesh.visible = true;
+      hoverBoardMesh.position.set(curX, y + 0.22 + Math.sin(runT * 9) * 0.08, 0);
+      hoverBoardMesh.rotation.z = (LANES[lane] - curX) * -0.11;
+      hbGlowMat.opacity = 0.42 + Math.sin(runT * 14) * 0.18;
+    } else {
+      hoverBoardMesh.visible = false;
+    }
+
+    copDist = THREE.MathUtils.lerp(copDist, stumbleT > 0 ? 2.4 : 6.0, dt * 2);
+    if (stumbleT > 0) stumbleT -= dt;
+    cop.position.set(curX * 0.92, 0, copDist);
+
+    // Scroll sleepers, arches, skyline buildings & ground texture!
+    const moveZ = spd * dt;
+    groundTex.offset.y += moveZ * 0.14;
+    sleepers.forEach(s => { s.position.z += moveZ; if (s.position.z > 14) s.position.z -= 252; });
+    arches.forEach(a => { a.position.z += moveZ; if (a.position.z > 16) a.position.z -= 228; });
+    bldgs.forEach(b => { b.position.z += moveZ; if (b.position.z > 20) b.position.z -= 240; });
+
+    // Move Obstacles & Check Collisions
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      const dz = (spd + o.speed) * dt;
+      o.mesh.position.z += dz; o.zFront += dz; o.zBack += dz;
+      if (jetT <= 0 && Math.abs(curX - o.x) < 1.38 && o.zFront > -0.65 && o.zBack < 0.65) {
+        if (o.type === 'train' && y < o.h - 0.65) { crash(); break; }
+        if (o.type === 'low' && y < 1.1) { crash(); break; }
+        if (o.type === 'high' && rollT <= 0 && y < 2.2) { crash(); break; }
+      }
+      if (o.zBack > 18) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+    }
+
+    // Move Coins (+ Coin Magnet pull!)
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.z += moveZ; c.mesh.position.z = c.z; c.mesh.rotation.x += dt * 4;
+      if (magT > 0 && Math.hypot(curX - c.x, c.z) < 14) {
+        c.x = THREE.MathUtils.lerp(c.x, curX, dt * 11);
+        c.y = THREE.MathUtils.lerp(c.y, y + 1.1, dt * 11);
+        c.mesh.position.set(c.x, c.y, c.z);
+      }
+      if (Math.hypot(curX - c.x, (y + 1.0) - c.y, c.z) < 1.75) {
+        coinCount++; score += 10 * mult; tone(880, 1280, 0.06, 0.06);
+        scene.remove(c.mesh); coins.splice(i, 1);
+      } else if (c.z > 14) { scene.remove(c.mesh); coins.splice(i, 1); }
+    }
+
+    // Move Power-Ups
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const p = powerups[i];
+      p.z += moveZ; p.mesh.position.z = p.z; p.mesh.rotation.y += dt * 3;
+      if (Math.hypot(curX - p.x, p.z) < 1.8 && Math.abs((y + 1) - p.y) < 2.2) {
+        if (p.type === 'mag') { magT = 10; toast('🧲 COIN MAGNET!'); }
+        if (p.type === 'jet') { jetT = 6.5; toast('🚀 JETPACK!'); }
+        if (p.type === 'sneak') { sneakT = 10; toast('👟 SUPER SNEAKERS!'); }
+        if (p.type === 'mult') { multT = 10; toast('2× MULTIPLIER!'); }
+        tone(520, 980, 0.16, 0.12, 'triangle');
+        scene.remove(p.mesh); powerups.splice(i, 1);
+      } else if (p.z > 14) { scene.remove(p.mesh); powerups.splice(i, 1); }
+    }
+
+    // Spawn ahead endlessly
+    spawnZ += moveZ;
+    while (spawnZ > -180) { spawnRow(spawnZ - 26); spawnZ -= 26; }
+
+    // Camera follows cleanly
+    camera.position.lerp(new THREE.Vector3(curX * 0.62, y + 6.4, 10.6), 1 - Math.pow(0.002, dt));
+    camera.lookAt(curX * 0.55, y + 2.0, -14);
+
+    // HUD
+    document.getElementById('scoreVal').textContent = Math.round(score);
+    document.getElementById('coinVal').textContent = coinCount;
+    document.getElementById('multBadge').textContent = `x${mult}`;
+    const setPw = (id, fid, v, max) => { document.getElementById(id).classList.toggle('on', v > 0); document.getElementById(fid).style.width = `${Math.max(0, v / max * 100)}%`; };
+    setPw('pwMag', 'pwMagF', magT, 10); setPw('pwJet', 'pwJetF', jetT, 6.5);
+    setPw('pwSneak', 'pwSneakF', sneakT, 10); setPw('pwMult', 'pwMultF', multT, 10);
+    setPw('pwBoard', 'pwBoardF', boardActive ? boardT : 0, 22);
+  }
+  renderer.render(scene, camera);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+loadingEl.style.opacity='0'; setTimeout(()=>loadingEl.style.display='none', 300);
+animate();
+})();
+</script>
+</body>
+</html>
